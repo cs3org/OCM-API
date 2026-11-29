@@ -344,14 +344,10 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/400"
-        "401":
-          description: Sender cannot be authenticated as a trusted service.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
         "403":
-          description: Sender is not authorized to create shares.
+          description: >
+            Sender cannot be authenticated, e.g. its HTTP Message Signature does
+            not verify, or is not authorized to create shares.
           content:
             application/json:
               schema:
