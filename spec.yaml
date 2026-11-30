@@ -344,10 +344,16 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/400"
-        "403":
+        "401":
           description: >
-            Sender cannot be authenticated, e.g. its HTTP Message Signature does
-            not verify, or is not authorized to create shares.
+            Sender cannot be authenticated, e.g. the request carries no HTTP
+            Message Signature or its signature does not verify.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: Sender is not authorized to create shares.
           content:
             application/json:
               schema:

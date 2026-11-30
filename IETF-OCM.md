@@ -1803,15 +1803,11 @@ document representing an object with the following string fields:
     This property MUST be returned when the protocol of the incoming
     share was `ssh`.
 A 400 response status means some parameters were invalid or missing.
-A 403 response status means the Receiving Server refuses the request
-because the Sending Server could not be authenticated, for instance
-when its HTTP Message Signature does not verify, or because it is not
-authorized to create shares.  OCM does not define an HTTP
-authentication scheme, so a Receiving Server MUST NOT use 401 for
-these cases.
-A 501 response status means either the Receiver does not support
-incoming external shares, or the share type or the resource type
-are not supported.
+A 401 response status means the Sending Server could not be
+authenticated, for instance when the request carries no HTTP Message
+Signature or its signature does not verify.
+A 403 response status means the Sending Server is not authorized to
+create shares.
 Other status codes carry their ordinary HTTP semantics [RFC9110].
 
 ## Decision to Discard
