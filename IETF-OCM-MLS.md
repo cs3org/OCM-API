@@ -365,8 +365,8 @@ remove themselves, and Update proposals are committed automatically.
 - **Encryption is optional.** MLS group management is useful
 independently of whether encryption is used.  A community share MAY be
 unencrypted, in which case the `encryption` field is omitted from the
-Share Creation Notification and the MLS layer provides only group
-membership management.
+Share Creation and the MLS layer provides only group membership
+management.
 
 - **FK re-wrap on every epoch change.** After processing an `MLS_COMMIT`
 for a group, a sending server MUST re-wrap the current FK of every
@@ -1490,12 +1490,12 @@ removal-triggered policy decision ({{fk-rotation}}).
 
 If the Commit added one or more members, the set of Member Servers may
 have grown.  The sending server MUST identify Member Servers that are
-new to the group and send them the Share Creation Notifications for its
-community shares with the group, as described in {{share-creation}}, in
-addition to the wrapped FKs.  A server that joins the group after a
-share was created thereby receives both the share itself and a wrapped
-FK it can decrypt, since the `MLS_APPLICATION` is encrypted in an epoch
-in which it is a member.
+new to the group and send them the Share Creations for its community
+shares with the group, as described in {{share-creation}}, in addition
+to the wrapped FKs.  A server that joins the group after a share was
+created thereby receives both the share itself and a wrapped FK it can
+decrypt, since the `MLS_APPLICATION` is encrypted in an epoch in which
+it is a member.
 
 Between processing a Commit and receiving the re-wrapped FK for a
 resource, a Member Server holds a wrapped FK produced under the previous
@@ -1690,11 +1690,11 @@ wrapped_file_key_group2 = AEAD-Encrypt(group_key_2, nonce_2, FK,
                   FKWrapAAD(group_ocm_address_2, resource_id))
 ~~~
 
-A separate Share Creation Notification is sent to each Member Server of
-each group.  A separate `MLS_APPLICATION` carrying the respective
-wrapped FK is broadcast to each group's Member Servers.  Members of each
-group can only unwrap the FK using their own group's Group Key and
-cannot access the other group's wrapped FK or Group Key.
+A separate Share Creation is sent to each Member Server of each group.
+A separate `MLS_APPLICATION` carrying the respective wrapped FK is
+broadcast to each group's Member Servers.  Members of each group can
+only unwrap the FK using their own group's Group Key and cannot access
+the other group's wrapped FK or Group Key.
 
 The sending server MUST maintain a mapping from each resource to all
 groups it has been shared with.  This mapping is required to correctly
@@ -1803,9 +1803,9 @@ server.
 
 # Share Creation {#share-creation}
 
-The sending server sends one OCM Share Creation Notification directly to
-each current Member Server, identified through the OCM Addresses in the
-ratchet tree's leaf credentials.  This is standard OCM server-to-server
+The sending server sends one OCM Share Creation directly to each current
+Member Server, identified through the OCM Addresses in the ratchet
+tree's leaf credentials.  This is standard OCM server-to-server
 communication, with `shareWith` set to the group's OCM Address and
 `shareType` set to `"community"`.  The share is addressed to the group
 as the Receiving Party; no per-user notifications are sent.
@@ -1824,7 +1824,7 @@ mirroring how the server holds MLS state on behalf of its users.
 Distinct per-server credentials allow the sending server to revoke a
 single server's transport access, for example when the last group member
 on that server is removed, without affecting other Member Servers.
-Share Creation Notifications sent to servers that join the group later
+Share Creations sent to servers that join the group later
 ({{fk-rewrap}}) carry credentials minted at that time, and a server's
 credential can be rotated during the share's lifetime
 ({{credential-update}}).
@@ -1866,11 +1866,11 @@ is transient.
 
 When an `MLS_COMMIT` adds one or more members to the group, the sending
 server MUST send each Member Server that is new to the group a Share
-Creation Notification for every community share it has with that group,
-encrypted or not.  For encrypted resources this accompanies the
-re-wrapped FK ({{fk-rewrap}}).  A server that joins the group after a
-share was created thereby learns of the shares its users now have access
-to without any further action by its users.
+Creation for every community share it has with that group, encrypted or
+not.  For encrypted resources this accompanies the re-wrapped FK
+({{fk-rewrap}}).  A server that joins the group after a share was
+created thereby learns of the shares its users now have access to
+without any further action by its users.
 
 Each notification MAY include the optional `encryption` field:
 
@@ -1902,10 +1902,10 @@ Each notification MAY include the optional `encryption` field:
 ~~~
 
 The `encryption` field is OPTIONAL as per [OCM] Share Creation
-Notification specification.  If absent, the resource is unencrypted.
-If present, and the symmetric encryption available via OCM-MLS is to
-be used, it MUST carry the encryption-related parameters according to
-the [OCM] specification, where:
+specification.  If absent, the resource is unencrypted.  If present, and
+the symmetric encryption available via OCM-MLS is to be used, it MUST
+carry the encryption-related parameters according to the [OCM]
+specification, where:
 - `resourceId` is the stable resource identifier described in
 {{resource-id}}
 - `scheme` is to be set to `"ocm-mls"`
