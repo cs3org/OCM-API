@@ -871,10 +871,9 @@ any other server's directory.
 
 Upon receiving an `OCM_SERVER_LEFT` Notification from A, an OCM
 Server B MUST remove A from its own configuration for that Federation,
-without requiring its Administrator's agreement: the notification only
-ever speaks of A's own departure, so there is nothing for B's
-Administrator to approve.  B SHOULD still notify its Administrator of
-the change.
+without requiring its Administrator's agreement.  B identifies A's
+entry as the one whose `url` has the same host and port as the verified
+`senderDomain`.  B SHOULD still notify its Administrator of the change.
 
 Because `OCM_SERVER_LEFT` only ever concerns the sender, it cannot
 be used to eject an unwilling member: the remaining members of a
