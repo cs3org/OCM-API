@@ -481,11 +481,10 @@ paths:
                     federation:
                       federationId: sciencemesh
                       name: The ScienceMesh Directory
-                      url: https://cloud.example.org
               ocmServerLeft:
                 summary: An OCM server left a federation
                 value:
-                  notificationType: OCM_SERVER_REMOVED
+                  notificationType: OCM_SERVER_LEFT
                   resourceType: federation
                   senderDomain: ocm-server.example.org
                   notification:
@@ -493,7 +492,6 @@ paths:
                     federation:
                       federationId: sciencemesh
                       name: The ScienceMesh Directory
-                      url: https://ocm-server.example.org
         description: The JSON object with a new notification
         required: true
       responses:
@@ -1321,7 +1319,7 @@ components:
             Service section of the OCM Internet-Draft for the normative
             procedure, including the peer-announced propagation of the
             membership by means of the `OCM_SERVER_ADDED` and
-            `OCM_SERVER_REMOVED` notifications.
+            `OCM_SERVER_LEFT` notifications.
 
             **HTTP Responses:**
             - 200: `application/json` with a Directory object, whose
@@ -1393,7 +1391,7 @@ components:
             among its members. Members of the same Federation MUST use the
             same value, as it is used to correlate the documents published by
             the different members, and to identify the Federation in an
-            `OCM_SERVER_ADDED` or `OCM_SERVER_REMOVED` notification.
+            `OCM_SERVER_ADDED` or `OCM_SERVER_LEFT` notification.
           example: sciencemesh
         name:
           type: string
@@ -2281,7 +2279,7 @@ components:
       properties:
         notificationType:
           type: string
-          enum: [OCM_SERVER_ADDED, OCM_SERVER_REMOVED]
+          enum: [OCM_SERVER_ADDED, OCM_SERVER_LEFT]
         resourceType:
           type: string
           enum: [federation]
@@ -2291,20 +2289,13 @@ components:
           properties:
             federation:
               type: object
-              required: [federationId, url]
+              required: [federationId]
               properties:
                 federationId:
                   type: string
                   description: Matches federation.federationId in the sender's directory.
                 name:
                   type: string
-                url:
-                  type: string
-                  format: uri
-                  description: >
-                    The recipient's server URL for OCM_SERVER_ADDED, or the
-                    sender's server URL for OCM_SERVER_REMOVED, as defined in
-                    Federation Membership of the OCM Internet-Draft.
                 mlsGroupId:
                   type: string
     NotificationOfOtherType:
@@ -2327,7 +2318,7 @@ components:
               - CONTACT_REMOVED
               - GROUP_REMOVED
               - OCM_SERVER_ADDED
-              - OCM_SERVER_REMOVED
+              - OCM_SERVER_LEFT
     SharePermission:
       type: string
       description: >
