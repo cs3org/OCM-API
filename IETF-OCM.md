@@ -683,7 +683,7 @@ Each Federation object MUST adhere to the following format:
   Federation, agreed out of band among its members.  Members of the
   same Federation MUST use the same value, as it is used to correlate
   the documents published by the different members, and to identify the
-  Federation in an `OCM_SERVER_ADDED` or `OCM_SERVER_REMOVED`
+  Federation in an `OCM_SERVER_ADDED` or `OCM_SERVER_LEFT`
   Notification.  It MUST consist of lowercase ASCII letters, digits,
   and hyphens.
 * REQUIRED: `name` - a human-readable name of the Federation.
@@ -779,14 +779,14 @@ In the peer-announced model, each OCM Server holds its own Federation
 configuration, and the trust anchor for every change of that
 configuration is the agreement of its Administrator.  Changes are
 propagated by means of the `OCM_SERVER_ADDED` and
-`OCM_SERVER_REMOVED` Notifications (see [Federation
+`OCM_SERVER_LEFT` Notifications (see [Federation
 Membership](#federation-membership)), such that the members of a
 Federation eventually converge to a consistent membership.
 
 The two Notifications are not symmetric.  `OCM_SERVER_ADDED` concerns
 its recipient: an OCM Server A sends it to an OCM Server B to inform B
 that A's directory for a given Federation now contains B.
-`OCM_SERVER_REMOVED` concerns its sender: an OCM Server A sends it to
+`OCM_SERVER_LEFT` concerns its sender: an OCM Server A sends it to
 an OCM Server B to inform B that A itself is leaving a given
 Federation, so that A's directory for it no longer applies.
 
@@ -855,12 +855,12 @@ further such notifications from A.
 An OCM Server MAY leave a Federation on its own initiative at any
 time, and does not need any other member's agreement to do so.  A
 server that leaves MUST remove itself from its own Federation
-configuration, and MUST send an `OCM_SERVER_REMOVED` Notification to
+configuration, and MUST send an `OCM_SERVER_LEFT` Notification to
 every other member it is aware of, informing each of them that it is
 leaving and that their directories should no longer list it as a
 member.
 
-An `OCM_SERVER_REMOVED` Notification always concerns the sending OCM
+An `OCM_SERVER_LEFT` Notification always concerns the sending OCM
 Server itself: unlike `OCM_SERVER_ADDED`, there is no notification by
 which an OCM Server can remove another member from the Federation.
 An OCM Server Administrator MAY still drop any other member from its
@@ -869,14 +869,14 @@ trusts that member, but this is a purely local decision that is not
 announced on the wire, and does not by itself remove that member from
 any other server's directory.
 
-Upon receiving an `OCM_SERVER_REMOVED` Notification from A, an OCM
+Upon receiving an `OCM_SERVER_LEFT` Notification from A, an OCM
 Server B MUST remove A from its own configuration for that Federation,
 without requiring its Administrator's agreement: the notification only
 ever speaks of A's own departure, so there is nothing for B's
 Administrator to approve.  B SHOULD still notify its Administrator of
 the change.
 
-Because `OCM_SERVER_REMOVED` only ever concerns the sender, it cannot
+Because `OCM_SERVER_LEFT` only ever concerns the sender, it cannot
 be used to eject an unwilling member: the remaining members of a
 Federation have no notification to compel a peer's departure.  An
 ejection is instead a local policy decision by each remaining member's
@@ -900,7 +900,7 @@ local policy decision.
 ### Recovering from Downtime
 
 An OCM Server that has been offline, for instance for maintenance, may
-have missed `OCM_SERVER_ADDED` or `OCM_SERVER_REMOVED` Notifications
+have missed `OCM_SERVER_ADDED` or `OCM_SERVER_LEFT` Notifications
 sent to it while it was unreachable, leaving its Federation
 configuration stale.  Upon restart, it SHOULD therefore inspect the
 Directory Endpoint of the other members it already knows, for each
@@ -934,7 +934,7 @@ Notifications registered by [OCM-MLS], which already provide the
 transport for MLS group operations: an addition is an MLS Add Commit
 and a removal an MLS Remove Commit, and both are enforceable on all
 members at the resulting epoch.  The `OCM_SERVER_ADDED` and
-`OCM_SERVER_REMOVED` Notifications MAY still be used within such a
+`OCM_SERVER_LEFT` Notifications MAY still be used within such a
 Federation to inform a prospective or departing member, and its
 Administrator, before or after the corresponding MLS operations take
 place, but they are not what establishes the membership.  The
@@ -1411,9 +1411,9 @@ traffic.  When signing is in play, the signer and verifier roles are:
   [Notifications](#notifications) and
   [HTTP Message Signatures](#http-message-signatures).
 * __Federation Membership Notification__ (`POST /notifications` with
-  `OCM_SERVER_ADDED` or `OCM_SERVER_REMOVED`) - the sender signs; for
+  `OCM_SERVER_ADDED` or `OCM_SERVER_LEFT`) - the sender signs; for
   `OCM_SERVER_ADDED`, the added OCM Server verifies; for
-  `OCM_SERVER_REMOVED`, the recipient, which the departing sender
+  `OCM_SERVER_LEFT`, the recipient, which the departing sender
   informs, verifies, using the JWK Set discovered from the
   `senderDomain`.  See [Federation Membership](#federation-membership)
   and [HTTP Message Signatures](#http-message-signatures).
@@ -2143,16 +2143,12 @@ Further, the `notification` object MUST include the following fields:
 
 A notification MUST be sent by an OCM Server to inform another OCM
 Server of a change of Federation membership, as described in
-[Peer-announced Directory](#peer-announced-directory).
-`OCM_SERVER_ADDED` concerns its recipient: it informs the recipient
-that the sender's directory for a given Federation now contains it.
-`OCM_SERVER_REMOVED` concerns its sender: it informs the recipient
-that the sender itself is leaving a given Federation.  These
+[Peer-announced Directory](#peer-announced-directory).  Such
 notifications are addressed to the OCM Server Administrator rather
 than to a user: the recipient SHOULD notify its Administrator.  Upon
 an `OCM_SERVER_ADDED` notification, the recipient SHOULD NOT alter its
 Federation configuration without its Administrator's agreement; upon
-an `OCM_SERVER_REMOVED` notification, the recipient MUST remove the
+an `OCM_SERVER_LEFT` notification, the recipient MUST remove the
 sender from its configuration for that Federation, without requiring
 such agreement, since the notification only ever speaks of the
 sender's own departure.
@@ -2163,7 +2159,7 @@ omitted, and the `notificationType` MUST be one of:
 
 - "OCM_SERVER_ADDED", to inform the target OCM Server that the
   sender's directory for the given Federation now contains it.
-- "OCM_SERVER_REMOVED", to inform the target OCM Server that the
+- "OCM_SERVER_LEFT", to inform the target OCM Server that the
   sender is leaving the given Federation, and that the target's
   directory should no longer contain the sender.
 
@@ -2181,17 +2177,6 @@ Further, the `notification` object MUST include the following fields:
     Endpoint (see [Directory Payload](#directory-payload)).
   * OPTIONAL name (string) - the human-readable name of the
     Federation, for the benefit of the recipient's Administrator.
-  * REQUIRED url (string) - the absolute URL identifying the OCM
-    Server the notification concerns, in the format specified for
-    the `url` field in [Directory Payload](#directory-payload): for
-    `OCM_SERVER_ADDED`, the target OCM Server, under which it was
-    added to the sender's directory for that Federation; for
-    `OCM_SERVER_REMOVED`, the sender itself, under which it has
-    removed itself from its own directory for that Federation.  The
-    recipient SHOULD verify that this URL identifies itself, for an
-    `OCM_SERVER_ADDED` notification, respectively the sender, for an
-    `OCM_SERVER_REMOVED` notification, and SHOULD discard the
-    notification otherwise.
   * OPTIONAL mlsGroupId (string) - the identifier of the MLS group
     that manages the Federation, when the model described in
     [MLS-based Directory](#mls-based-directory) is in use.
@@ -2768,7 +2753,7 @@ include a corresponding identifier such as "userId" in the payload.
    | GROUP_REMOVED           | Recipient            | This document |
    | CONTACT_REMOVED         | Recipient            | This document |
    | OCM_SERVER_ADDED        | Resource             | This document |
-   | OCM_SERVER_REMOVED      | Resource             | This document |
+   | OCM_SERVER_LEFT         | Resource             | This document |
    +=========================+======================+===============+
 ~~~
 
@@ -2875,7 +2860,7 @@ number of consequences that Administrators need to be aware of:
   Directory](#peer-announced-directory): its own Administrator's
   agreement remains the only safeguard, as noted above.
 * Membership is only eventually consistent.  In particular, an
-  `OCM_SERVER_REMOVED` Notification only ever states that the sender
+  `OCM_SERVER_LEFT` Notification only ever states that the sender
   itself is leaving, and provides no way to eject an unwilling member:
   a server that is no longer trusted by one Administrator may still be
   listed by others until each of them acts on it out of band (see
@@ -2890,7 +2875,7 @@ number of consequences that Administrators need to be aware of:
   against key material discovered from the `senderDomain`.  This
   attributes the notification to the sender's domain, and nothing more;
   it is the Administrator's decision that establishes trust.
-* Conversely, an unauthenticated or spoofed `OCM_SERVER_REMOVED` would
+* Conversely, an unauthenticated or spoofed `OCM_SERVER_LEFT` would
   be an inexpensive way to have a member drop a legitimate peer.  A
   recipient MUST therefore verify the notification as any other, and
   MUST apply it only to the sender's own membership.
@@ -2906,7 +2891,7 @@ by sending or propagating `OCM_SERVER_ADDED` Notifications, possibly
 claiming the `federationId` or name of a legitimate Federation in
 order to deceive the Administrator, who by approving also imports the
 membership published by the sender; (b) have a victim drop a
-legitimate peer, by sending or forging `OCM_SERVER_REMOVED`
+legitimate peer, by sending or forging `OCM_SERVER_LEFT`
 Notifications; (c) flood a victim's Administrator with proposals, as a
 denial of service on the approval queue; and (d) learn the membership
 of a Federation from its Directory Endpoint.  The mitigations are,
@@ -3617,8 +3602,7 @@ informative aids; it introduces no new rules.
   the `directoryEndPoint` field is advertised in [OCM API
   Discovery](#ocm-api-discovery)
 * __Federation membership__ - propagated with `OCM_SERVER_ADDED` and
-  `OCM_SERVER_REMOVED`; see [Federation
-  Membership](#federation-membership)
+  `OCM_SERVER_LEFT`; see [Federation Membership](#federation-membership)
 * __Object models__ - [Appendix C: Object
   models](#appendix-c-object-models)
 * __Informative diagrams__ - in the OCM-API repository under `diagrams/`
@@ -3646,12 +3630,12 @@ The complete changelog is updated in the OCM-API GitHub repository.
   cryptographically guaranteed by construction.  The `federation`
   field is now an object carrying a stable `federationId` and a
   human-readable `name`.
-* Introduced the `OCM_SERVER_ADDED` and `OCM_SERVER_REMOVED`
+* Introduced the `OCM_SERVER_ADDED` and `OCM_SERVER_LEFT`
   notification types, with `resourceType` set to `federation`, to
   propagate Federation membership between OCM Servers, to be consumed
   by the OCM Server Administrator.  `OCM_SERVER_ADDED` states only
   that the sender's directory now contains the recipient, and
-  `OCM_SERVER_REMOVED` only that the sender itself is leaving the
+  `OCM_SERVER_LEFT` only that the sender itself is leaving the
   Federation, so that every assertion on the wire is attributable to,
   and limited to, the Administrator who made it.
 * Registered the `federation` resource type for a group of OCM

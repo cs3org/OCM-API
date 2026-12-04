@@ -47,13 +47,11 @@ PAYLOADS.update({
                                "targetUserId": "bob@receiver.example.org"}}),
 })
 
-SERVER_EVENTS = ("OCM_SERVER_ADDED", "OCM_SERVER_REMOVED")
+SERVER_EVENTS = ("OCM_SERVER_ADDED", "OCM_SERVER_LEFT")
 PAYLOADS.update({
     event: envelope(event, resourceType="federation", notification={
-        "federation": {"federationId": "sciencemesh",
-                       "url": ("https://sender.example.org"
-                               if event == "OCM_SERVER_REMOVED"
-                               else "https://receiver.example.org")}})
+        "federation": {"federationId": "sciencemesh"}
+    })
     for event in SERVER_EVENTS
 })
 
@@ -190,7 +188,7 @@ class NotificationSchemaTests(unittest.TestCase):
     def test_server_membership_payloads(self):
         for event in SERVER_EVENTS:
             payload = PAYLOADS[event]
-            for field in ("federationId", "url"):
+            for field in ["federationId"]:
                 for remove in (True, False):
                     invalid = deepcopy(payload)
                     if remove:
