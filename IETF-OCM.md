@@ -116,13 +116,13 @@ related concepts from OAuth [RFC6749] and elsewhere:
 * __Invite Acceptance Gesture__ - Gesture from the Invite Receiver to
   the Invite Receiver OCM Server, supplying the Invite Token as well as
   the OCM Address of the Invite Sender, effectively allowlisting the
-  Invite Sender OCM Server for sending Share Creation Notifications to
-  the Invite Receiver OCM Server.
+  Invite Sender OCM Server for sending Share Creations to the Invite
+  Receiver OCM Server.
 * __Invite Acceptance Request__ - API call from the Invite Receiver OCM
   Server to the Invite Sender OCM Server, supplying the Invite Token as
   well as the OCM Address of the Invite Receiver, effectively
-  allowlisting the Invite Sender OCM Server for sending Share Creation
-  Notifications to the Invite Receiver OCM Server.
+  allowlisting the Invite Sender OCM Server for sending Share Creations
+  to the Invite Receiver OCM Server.
 * __Invite Acceptance Response__ - HTTP response to the Invite
   Acceptance Request.
 * __Invite Creation Gesture__ - Gesture from the Invite Sender to the
@@ -199,9 +199,9 @@ related concepts from OAuth [RFC6749] and elsewhere:
   to the Resource through the Share; similar to "Requesting Party / RqP"
   in OAuth-UMA, identified by its OCM Address.
 * __Receiving Server__ - The server that:
-  - receives Share Creation Notifications (see below),
+  - receives Share Creations (see below),
   - actively or passively notifies the receiving user or group of any
-    incoming Share Creation Notification,
+    incoming Share Creation,
   - acts as an API client, allowing the receiving user to access the
     Resource through an API (e.g., WebDAV [RFC4918]) of the sending
     server.
@@ -224,16 +224,16 @@ related concepts from OAuth [RFC6749] and elsewhere:
     OAuth [RFC6749]),
   - takes the decision about authorizing attempts to access the Resource
     (the "Resource Server" role in OAuth [RFC6749]),
-  - sends out Share Creation Notifications when appropriate (see below).
+  - sends out Share Creations when appropriate (see below).
 * __Share__ - A policy rule stating that certain actors have specific
   access rights to a Resource; it MAY also refer to a record in a
   database representing this rule.
 * __Share Creation__ - The addition of a Share to the database state of
   the Sending Server, in response to a successful Sending Gesture or for
   another reason.
-* __Share Creation Notification__ - A server-to-server request from the
-  sending server to the receiving server, notifying the receiving server
-  that a Share has been created.
+* __Share Creation__ - A server-to-server request from the sending
+  server to the receiving server, notifying the receiving server that a
+  Share has been created.
 * __Share Name__ - A human-readable string, provided by the Sending
   Party or the Sending Server, to help the Receiving Party understand
   which Resource the Share grants access to.
@@ -313,7 +313,7 @@ OCM Server.
 
 The share creation involves the Sending Party making a Sending Gesture
 to the Sending Server, and the Sending Server preparing the Share and
-sending a Share Creation Notification to the Receiving Server.
+sending a Share Creation to the Receiving Server.
 
 After this, the Receiving Server MAY notify the Receiving Party and/or
 the Sending Server, and will act as an API client through which the
@@ -326,12 +326,12 @@ a description of the whole protocol in OpenAPI format.
 
 # Establishing Contact
 
-Before the Sending Server can send a Share Creation Notification to the
-Receiving Server, it MUST establish the Receiving Party's OCM Address
-(containing the Receiving Party's identifier and the Receiving Server's
-OCM Server Address), among other things.  Some steps may preceed the
-Sending Gesture, allowing the Sending Party to establish (with some
-level of trust) the OCM Address of the Receiving Party.  In other cases,
+Before the Sending Server can send a Share Creation to the Receiving
+Server, it MUST establish the Receiving Party's OCM Address (containing
+the Receiving Party's identifier and the Receiving Server's OCM Server
+Address), among other things.  Some steps may preceed the Sending
+Gesture, allowing the Sending Party to establish (with some level of
+trust) the OCM Address of the Receiving Party.  In other cases,
 establishing the OCM Address of the Receiving Party happens as part of
 the Sending Gesture.
 
@@ -373,7 +373,7 @@ two parties involved.
 
 OCM Servers MAY enforce a policy to only accept Shares between such
 trusted contacts, or MAY display a warning to the Receiving Party when a
-Share Creation Notification from an unknown Sending Party is received
+Share Creation from an unknown Sending Party is received
 
 ### Steps
 
@@ -494,9 +494,8 @@ the Invite Sender's username at their OCM Server.
 Following these step, both servers MAY display the `name` of the other
 party as a trusted or allowlisted contact, and enable selecting them as
 a Receiving Party.  OCM Servers MAY enforce a policy to only accept
-Share Creation Notifications from such trusted contacts, or MAY display
-a warning to users when a Share Creation Notification from an unknown
-party is received.
+Share Creations from such trusted contacts, or MAY display a warning to
+users when a Share Creation from an unknown party is received.
 
 Both servers MAY also allowlist each other as a server with which at
 least one of their users wishes to interact.
@@ -504,11 +503,11 @@ least one of their users wishes to interact.
 In addition, if the identity provider of either server supports the
 registration of external users, it may happen that the just received
 email contact from the other party matches an external user already
-known in the local identity provider, and therefore already present
-in the address book.  In such a case, implementers MAY support linking
-of the two identities belonging to that same user, so that when a Share
+known in the local identity provider, and therefore already present in
+the address book.  In such a case, implementers MAY support linking of
+the two identities belonging to that same user, so that when a Share
 Creation gesture is made to that recipient, both a regular share and an
-OCM Share Creation Notification are issued.
+OCM Share Creation are issued.
 
 Note that Invites act symmetrically, so once contact has been
 established, both the Invite Sender and the Invite Receiver MAY take on
@@ -558,19 +557,18 @@ format when they implement a WAYF Page that leverages those
 
 It is important to underscore the value of the Invite in this scenario,
 as it provides four important security advantages.  First of all, if the
-Receiving Server blocks Share Creation Notifications from Sending
-Parties who are not in the address book of the Receiving Party, then
-this protects the Receiving Party from receiving unsolicited Shares.  An
-attacker could still send the Receiving Party an unsolicited Share, but
-they would first need to convince the Receiving Party through an
-out-of-band communication channel to accept their invite.  In many use
-cases, the Receiving Party has had other forms of contact with the
-Sending Party (e.g., in-person or email back-and-forth).  The
-out-of-band Invite Message thus leverages the filters and context which
-the Receiving Party may already benefit from in that out-of-band
-communication.  For instance, a careful Receiving Party MAY choose to
-only accept Invites that reach them via a private or moderated
-messaging platform.
+Receiving Server blocks Share Creations from Sending Parties who are not
+in the address book of the Receiving Party, then this protects the
+Receiving Party from receiving unsolicited Shares.  An attacker could
+still send the Receiving Party an unsolicited Share, but they would
+first need to convince the Receiving Party through an out-of-band
+communication channel to accept their invite.  In many use cases, the
+Receiving Party has had other forms of contact with the Sending Party
+(e.g., in-person or email back-and-forth).  The out-of-band Invite
+Message thus leverages the filters and context which the Receiving Party
+may already benefit from in that out-of-band communication.  For
+instance, a careful Receiving Party MAY choose to only accept Invites
+that reach them via a private or moderated messaging platform.
 
 Second, when the Receiving Party accepts the Invite, the Receiving
 Server knows that the Sending Server they are about to interact with is
@@ -591,13 +589,12 @@ problem that exists when the Sending Server is allowed to include any
 Receiving Server Address in the Sending Gesture.  Without the use of
 Invites, a Distributed Denial of Service attack could be organised if
 many internet users collude to flood a given OCM Server with Share
-Creation Notifications which will be hard to distinguish from
-legitimate requests without human interaction.  An unsolicited (invalid)
-Invite Acceptance Request is much easier to filter out than an
-unsolicited (possibly valid, possibly invalid) Share Creation
-Notification Request, since the Invite Acceptance Request needs to
-contain an Invite Token that was previously uniquely generated at the
-Invite Sender OCM server.
+Creations which will be hard to distinguish from legitimate requests
+without human interaction.  An unsolicited (invalid) Invite Acceptance
+Request is much easier to filter out than an unsolicited (possibly
+valid, possibly invalid) Share Creation Request, since the Invite
+Acceptance Request needs to contain an Invite Token that was previously
+uniquely generated at the Invite Sender OCM server.
 
 # Directory Service
 
@@ -1021,8 +1018,8 @@ process to try to fetch this information from the Receiving Server.
 This process MAY be influenced by a VPN connection and/or IP
 allowlisting.
 
-When OCM API Discovery can occur in preparation of a Share Creation
-Notification, the Sending Server takes on the 'Discovering Server' role
+When OCM API Discovery can occur in preparation of a Share Creation, the
+Sending Server takes on the 'Discovering Server' role
 and the Receiving Server plays the role of 'Discoverable Server'.
 For a navigation index of discovery fields, capabilities, and related
 informative aids, see [Appendix D: Navigation
@@ -1132,12 +1129,10 @@ contain the following information about its OCM API:
       registered in the "OCM Protocols" registry (see
       [IANA Considerations](#iana-considerations)).
 * OPTIONAL: capabilities (array of string) - The optional capabilities
-  supported by this OCM Server.
-  As implementations MUST accept Share Creation Notifications
-  to be compliant, it is not necessary to expose that as a
-  capability.
-  Example: `["exchange-token", "protocol-object"]`.  The array MAY
-  include one or more of the following items:
+  supported by this OCM Server.  As implementations MUST accept Share
+  Creations to be compliant, it is not necessary to expose that as a
+  capability.  Example: `["exchange-token", "protocol-object"]`.  The
+  array MAY include one or more of the following items:
   - `"enforce-mfa"` - to indicate that this OCM Server can apply a
   Sending Server's MFA requirements for a Share on their behalf.
   - `"exchange-token"` - to indicate that this OCM Server supports the
@@ -1158,11 +1153,11 @@ contain the following information about its OCM API:
   - `"invite-wayf"` - to indicate that this OCM Server exposes a WAYF
   Page to facilitate the Invite flow.
   - `"protocol-object"` - to indicate that this OCM Server can
-  receive a Share Creation Notification whose `protocol` object
-  contains one property per supported protocol instead of containing
-  the standard `name` and `options` properties.
+  receive a Share Creation whose `protocol` object contains one property
+  per supported protocol instead of containing the standard `name` and
+  `options` properties.
 * OPTIONAL: criteria (array of string) - The criteria for accepting a
-  Share Creation Notification.
+  Share Creation.
   As all Receiving Servers SHOULD require the use of TLS in API
   calls, it is not necessary to expose that as a criterium.
   Example: `["must-use-http-sig"]`.  The array MAY include
@@ -1180,14 +1175,13 @@ contain the following information about its OCM API:
   Informative: The string `must-exchange-token` also appears in
   `protocol.*.requirements[]` on outbound shares.  The binding between
   receiver `criteria[]` and sender `requirements[]` is defined in
-  [Share Creation Notification](#share-creation-notification).
+  [Share Creation](#share-creation).
   - `"denylist"` - some servers MAY be blocked based on their IP
   address
   - `"allowlist"` - unknown servers MAY be blocked based on their IP
   address
   - `"must-invite"` - an invite MUST have been exchanged between the
-  sender and the receiver before a Share Creation Notification can be
-  sent
+  sender and the receiver before a Share Creation can be sent
 * OPTIONAL: directoryEndPoint (string) - URL of the Directory Endpoint
   hosted by this OCM Server, where it exposes the Federations it is a
   member of, as specified in [Directory
@@ -1389,9 +1383,9 @@ when the peer advertises the `http-sig` capability; a
 `must-use-http-sig` criterion makes signing mandatory for inbound
 traffic.  When signing is in play, the signer and verifier roles are:
 
-* __Share Creation Notification__ (`POST /shares`) - the Sending
+* __Share Creation__ (`POST /shares`) - the Sending
   Server signs; the Receiving Server verifies.  See
-  [Share Creation Notification](#share-creation-notification),
+  [Share Creation](#share-creation),
   [Decision to Discard](#decision-to-discard), and [HTTP Message
   Signatures](#http-message-signatures).
 * __Token Request__ (`POST {tokenEndPoint}`) - the Receiving Server
@@ -1417,7 +1411,7 @@ traffic.  When signing is in play, the signer and verifier roles are:
   `senderDomain`.  See [Federation Membership](#federation-membership)
   and [HTTP Message Signatures](#http-message-signatures).
 
-# Share Creation Notification
+# Share Creation
 
 To create a Share, the Sending Server SHOULD make a HTTP POST request
 
@@ -1537,7 +1531,7 @@ described in [OCM-IP].
   Server advertises for the share's `resourceType` in its Discovery
   response, i.e. one listed in the `shareTypes` array of the matching
   `resourceTypes` entry (see
-  [Share Creation Notification](#share-creation-notification)).
+  [Share Creation](#share-creation)).
 * REQUIRED resourceType (string)
   Resource type (file, folder, calendar, contact, ...).  If the
   Resource is a folder, implementations SHOULD advertise it as
@@ -1782,25 +1776,25 @@ described in [OCM-IP].
     - `datatx` signals the recipient to transfer the resource
     from the given URI via scp.  The recipient MAY delegate a
     third-party service to execute the data transfer on their behalf.
-  - REQUIRED uri (string)
-    The full address to be used for ssh or scp access, in the form
-    `username@host.fqdn:port/resource/path`, where the `username` is
-    chosen by the Sending Server and does not necessarily need to match
-    the recipient's OCM Address.  Authentication is expected to take
-    place via public/private key: the Receiving Server MUST reply to
-    such a Share Creation Notification by sending back their public
-    key, for the Sender Server to authorize access to the Resource.
+  - REQUIRED uri (string) The full address to be used for ssh or scp
+    access, in the form `username@host.fqdn:port/resource/path`, where
+    the `username` is chosen by the Sending Server and does not
+    necessarily need to match the recipient's OCM Address.
+    Authentication is expected to take place via public/private key: the
+    Receiving Server MUST reply to such a Share Creation by sending back
+    their public key, for the Sender Server to authorize access to the
+    Resource.
 
 ## Response
 
-The Share Creation Notification Response SHOULD be a HTTP response:
+The Share Creation Response SHOULD be a HTTP response:
 
-* in response to the Share Creation Notification Request
+* in response to the Share Creation Request
 * using `application/json` as the `Content-Type` HTTP response header
 
-A 201 response status means the Share Creation Notification Request was
-successful.  In this case, the response body MUST contain a JSON
-document representing an object with the following string fields:
+A 201 response status means the Share Creation Request was successful.
+In this case, the response body MUST contain a JSON document
+representing an object with the following string fields:
   - REQUIRED: `recipientDisplayName` - the Recipient's display name.
   - OPTIONAL: `recipientPublicKeys` - the Recipient's public key(s).
     This property MUST be returned when the protocol of the incoming
@@ -1847,10 +1841,10 @@ following hold true:
 
 ## Receiving Party Notification
 
-If the Share Creation Notification is not discarded by the Receiving
-Server, they MAY notify the Receiving Party passively by adding the
-Share to some inbox list, and MAY also notify them actively through for
-instance a push notification or an email message.
+If the Share Creation is not discarded by the Receiving Server, they MAY
+notify the Receiving Party passively by adding the Share to some inbox
+list, and MAY also notify them actively through for instance a push
+notification or an email message.
 
 They could give the Receiving Party the option to accept or reject the
 share, or add the share automatically and only send an informational
@@ -1950,14 +1944,13 @@ Further, the `notification` object MUST include the following fields:
 * REQUIRED file (object) - an object containing the details of the
   event, including:
   * REQUIRED providerId (string) - the identifier assigned by the
-    provider to the underlying Share in the original Share
-    Creation Notification.
+    provider to the underlying Share in the original Share Creation.
   * OPTIONAL permissions (array of strings) - The permissions granted
     to the sharee, in case they have changed in the context of a
     `SHARE_CHANGE_PERMISSION` notification.  The allowed values match
     the `permissions` values specified in the `webdav` and `webapp`
     protocols of a
-    [Share Creation Notification](#share-creation-notification).
+    [Share Creation](#share-creation).
 
 `SHARE_UNSHARED` and `SHARE_CHANGE_PERMISSION` MUST identify the
 individual Share by `providerId` and carry its `resourceType`, including
@@ -1974,8 +1967,8 @@ undoing or deleting the Share) without notifying the Receiving Server.
 ### Share Identity
 
 `notification.file.providerId` identifies the Share within its resource
-provider, the sender of the original Share Creation Notification.  It is
-unique within that provider, not across providers.
+provider, the sender of the original Share Creation.  It is unique
+within that provider, not across providers.
 
 * For "SHARE_UNSHARED" and "SHARE_CHANGE_PERMISSION", `senderDomain`
   names the provider.  The recipient MUST select its received Share
@@ -2025,16 +2018,15 @@ the following fields:
   describes the request.
 * REQUIRED file (object) - an object containing the details of the
   request, including:
-  * REQUIRED providerId (string) - the unique identifier assigned
-    by the Sending Server to the underlying share in a previous Share
-    Creation Notification.
+  * REQUIRED providerId (string) - the unique identifier assigned by the
+    Sending Server to the underlying share in a previous Share Creation.
   * REQUIRED shareWith (string) - the OCM Address of the third party
     the underlying share should be reshared with.
   * OPTIONAL permissions (array of strings) - The permissions to be
     granted to the third party.  The allowed values match the
     `permissions` values specified in the `webdav` and `webapp`
     protocols of a
-    [Share Creation Notification](#share-creation-notification).
+    [Share Creation](#share-creation).
 
 The Receiving Server SHOULD receive a response whether the reshare
 request was fulfilled or not.  In any case, a Receiving Server MUST
@@ -2047,15 +2039,15 @@ given Recipient OCM Server, to ask a remote OCM Server to share and
 grant access to a Collection, previously made known to the Recipient
 Server out of band, for example through a catalog.  The `resourceType`
 MUST be `collection`.  The `collectionSize` field applies only to Share
-Creation Notifications and MUST NOT be included in the request.  The
-request has the following top-level fields:
+Creations and MUST NOT be included in the request.  The request has the
+following top-level fields:
 
 * REQUIRED collectionId (string) - Opaque identifier of the requested
   Collection.  Example: "research-data-123".
 * REQUIRED shareType (string) - Type of the recipient identified by
   `notification.collection.shareWith`, according to the "OCM Share
-  Types" registry, for example `user`, `group`, or `federation`.
-  Each resulting Share Creation Notification MUST use this `shareType`.
+  Types" registry, for example `user`, `group`, or `federation`. Each
+  resulting Share Creation MUST use this `shareType`.
 * REQUIRED notification (object) - an object containing:
   * OPTIONAL message (string) - an optional human-readable message that
     describes the request.
@@ -2070,13 +2062,13 @@ request has the following top-level fields:
       granted to the requesting party.  The allowed values match the
       `permissions` values specified in the `webdav` and `webapp`
       protocols of a
-      [Share Creation Notification](#share-creation-notification).
+      [Share Creation](#share-creation).
 
 The remote OCM Server MAY accept the request for consideration according
 to its trust policies: in that case, it MUST respond with HTTP 201
 to the caller, and asynchronously ask for permission to the `owner`
 user.  If the owner agrees, it MUST send one or more
-[Share Creation Notifications](#share-creation-notification), each
+[Share Creations](#share-creation), each
 including the `shareWith` recipient and the requested `collectionId`
 unchanged.  Each Share MUST have its own `providerId` and declare its
 own `resourceType` and protocols.  The Sending Server determines the
@@ -2201,8 +2193,8 @@ Directory](#mls-based-directory).
 # Resource Access
 
 To access the Resource, the Receiving Server MAY use multiple ways,
-depending on the body of the Share Creation Notification and the
-protocol required for access.  A Receiving Server MUST reject a Share
+depending on the body of the Share Creation and the protocol required
+for access.  A Receiving Server MUST reject a Share
 if it cannot understand or enforce a requirement of the protocol
 selected for access, and MUST NOT skip that requirement.  The
 procedure is as follows:
@@ -2320,13 +2312,12 @@ grant_type=authorization_code&client_id=receiver.example.org&code=\
   my_secret_code
 </sourcecode>
 
-The request MUST be signed using an HTTP Message Signature
-[RFC9421].  The `client_id` identifies the Receiving Server and MUST be
-set to its OCM Server Address.  The `code` parameter carries
-the authorization secret that was issued by the Sending Server in the
-Share Creation Notification.  It is allowed to send the additional
-parameters defined in [RFC6749] for the `authorization_code` grant type,
-but they MUST be ignored.
+The request MUST be signed using an HTTP Message Signature [RFC9421].
+The `client_id` identifies the Receiving Server and MUST be set to its
+OCM Server Address.  The `code` parameter carries the authorization
+secret that was issued by the Sending Server in the Share Creation.  It
+is allowed to send the additional parameters defined in [RFC6749] for
+the `authorization_code` grant type, but they MUST be ignored.
 
 ## Token Response
 
@@ -2571,16 +2562,16 @@ does not duplicate an existing entry.
 IANA is requested to create the "OCM Resource Types" registry in the
 "Open Cloud Mesh (OCM) Parameters" group.  This registry records the
 resource type values used in the "resourceType" field of a
-[Share Creation Notification](#share-creation-notification) or
+[Share Creation](#share-creation) or
 [Notification](#notifications), and in the "name" field of each entry
 in the "resourceTypes" array advertised by the
 [OCM API Discovery](#ocm-api-discovery) endpoint.  The `collection`
 value is a meta resource type used only for collection-scoped
-Notifications; it MUST NOT be used in Share Creation Notifications or
+Notifications; it MUST NOT be used in Share Creations or
 Discovery.  The `federation` resource type identifies a Federation of
 OCM Servers, as used in the Notifications of
 [Federation Membership](#federation-membership): it is not shared
-through a Share Creation Notification, and it is not advertised in the
+through a Share Creation, and it is not advertised in the
 "resourceTypes" array of the Discovery response, as support for
 Federations is signalled by the `directoryEndPoint` field instead.
 
@@ -2607,7 +2598,7 @@ Cloud Mesh (OCM) Parameters" group.  Each entry records a protocol
 property name that MAY appear in the "protocols" object advertised by
 the [OCM API Discovery](#ocm-api-discovery) endpoint or in the
 "protocol" object of a
-[Share Creation Notification](#share-creation-notification).
+[Share Creation](#share-creation).
 
 A property whose "Role" is "send" (e.g. "webdav") advertises support
 for the Sending Server role in Discovery and is the value used in the
@@ -2640,7 +2631,7 @@ IANA is requested to create the "OCM Share Types" registry in the
 "Open Cloud Mesh (OCM) Parameters" group.  Each entry records a share
 type that MAY appear in the "shareTypes" array advertised by the
 [OCM API Discovery](#ocm-api-discovery) endpoint or in the "shareType"
-field of a [Share Creation Notification](#share-creation-notification),
+field of a [Share Creation](#share-creation),
 or in the "shareType" field of a [Notification](#notifications).  Other
 specifications MAY register additional share types in this registry.
 For instance, the case of a group of users that spans multiple OCM
@@ -2669,7 +2660,7 @@ identifiers advertised in Discovery, this registry records the
 wire format of the share payload itself: each entry binds a meaningful
 combination of resource type, share type, and one or more protocols to
 the document that completely specifies the wire format of the
-[Share Creation Notification](#share-creation-notification) for that
+[Share Creation](#share-creation) for that
 combination.  Two implementations may agree on the Discovery
 identifiers and still fail to interoperate if the fields and structure
 of the payload are left unspecified; this registry is where that wire
@@ -2731,7 +2722,7 @@ MUST set "resourceType" to "collection" and include "collectionId";
 this scope applies only to `REQUEST_SHARE` and a `SHARE_DECLINED`
 response to that request.  It does not define recipient membership for
 a Collection.  Recipient-scoped notifications refer to the shareType in
-a [Share Creation Notification](#share-creation-notification) and MUST
+a [Share Creation](#share-creation) and MUST
 include a corresponding identifier such as "userId" in the payload.
 
    Registration Policy: Specification Required [RFC8126]
@@ -2761,7 +2752,7 @@ include a corresponding identifier such as "userId" in the payload.
 IANA is requested to create the "OCM Encryption Schemes" registry in
 the "Open Cloud Mesh (OCM) Parameters" group.  This registry records
 the values that MAY appear in the "encryption.scheme" field of a
-[Share Creation Notification](#share-creation-notification).
+[Share Creation](#share-creation).
 
    Registration Policy: Specification Required [RFC8126]
 
@@ -3115,7 +3106,7 @@ an example response from `https://sender.example.org/ocm/jwks`:
 
 ## Signing a Request (Sender)
 
-Given a Share Creation Notification request:
+Given a Share Creation request:
 
 <sourcecode type="http" anchor="core-share-request-example">
 POST /ocm/shares HTTP/1.1
@@ -3422,7 +3413,7 @@ that section.
 
 * __apiVersion__: Version string of supported OCM API
 * __capabilities__: Optional features supported
-* __criteria__: Criteria for accepting a Share Creation Notification
+* __criteria__: Criteria for accepting a Share Creation
 * __directoryEndPoint__: URL where the Federations this OCM Server is a
   member of are exposed
 * __enabled__: Boolean indicating if OCM service is active
@@ -3589,9 +3580,9 @@ informative aids; it introduces no new rules.
 * __Criteria__ - advertised in `criteria[]` as inbound admission gates;
   see [OCM API Discovery](#ocm-api-discovery)
 * __Per-share requirements__ - in `protocol.*.requirements[]`; see
-  [Share Creation Notification](#share-creation-notification)
+  [Share Creation](#share-creation)
 * __Per-share protocol shape__ - in `protocol.*` fields; see [Share
-  Creation Notification](#share-creation-notification)
+  Creation](#share-creation)
 * __Same-string note__ - `must-exchange-token` in [OCM API
   Discovery](#ocm-api-discovery) criteria and in share
   `protocol.*.requirements[]`
@@ -3694,8 +3685,8 @@ The complete changelog is updated in the OCM-API GitHub repository.
   registries.  The core notifications have now been fully spelled
   out, clarifying their scope.
 * Introduced an `encryption` optional object in the Share Creation
-  Notification payload, and defined a corresponding Encryption Schemes
-  OCM IANA Registry.
+  payload, and defined a corresponding Encryption Schemes OCM IANA
+  Registry.
 
 ## Version 06
 * Introduced IANA Registries for resource types, protocols, share
@@ -3725,8 +3716,8 @@ The complete changelog is updated in the OCM-API GitHub repository.
   parts of the protocol related to webapp integrations and federated
   groups.
 * Renamed some requirements and criteria to improve consistency.
-* On a Share Creation Notification, made the `sharedSecret`
-  a required parameter for all protocol payloads that specify it.
+* On a Share Creation, made the `sharedSecret` a required parameter for
+  all protocol payloads that specify it.
 * Fixed all example URIs to use `example.org` across the spec.
 * Improved the JWKS-related text and fixed obsoleted references.
 * Removed the already deprecated `/ocm-provider` endpoint and the

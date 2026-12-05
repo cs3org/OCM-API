@@ -301,10 +301,10 @@ paths:
                 $ref: "#/components/schemas/Error"
   /shares:
     post:
-      summary: Share Creation Notification endpoint
+      summary: Share Creation endpoint
       description: >
         This endpoint is used by a Sending Server to notify a Receiving Server that
-        a new Share has been created. See [Share Creation Notification](https://datatracker.ietf.org/doc/html/draft-ietf-ocm-open-cloud-mesh#share-creation-notification)
+        a new Share has been created. See [Share Creation](https://datatracker.ietf.org/doc/html/draft-ietf-ocm-open-cloud-mesh#share-creation)
         for more details.
       requestBody:
         content:
@@ -335,7 +335,7 @@ paths:
                       type: string
                     description: >
                       The public key(s) of the recipient. This value MUST be provided
-                      in case the Share Creation Notification includes the `ssh` protocol.
+                      in case the Share Creation includes the `ssh` protocol.
         "400":
           description: >
             Bad request due to invalid parameters, e.g. when `shareWith` is not
@@ -680,7 +680,7 @@ components:
       type: object
       description: >
         Share fields sent to {integrationAPI}/shares on a paired Protocol
-        Server before the core Share Creation Notification. Top-level name is
+        Server before the core Share Creation. Top-level name is
         optional; protocol entries are credential-free. Unknown fields are open.
       required:
         - sender
@@ -1256,7 +1256,7 @@ components:
         criteria:
           type: array
           description: |
-            The criteria for accepting a Share Creation Notification.
+            The criteria for accepting a Share Creation.
             As all Receiving Servers should require the use of TLS in API calls,
             it is not necessary to expose that as a criterium.
           items:
@@ -2412,7 +2412,7 @@ components:
           example: receiver.org
         code:
           type: string
-          description: Secret received in the Share Creation Notification
+          description: Secret received in the Share Creation
           example: xyz
         grant_type:
           type: string
