@@ -27,6 +27,7 @@ Here follow the currently defined extensions:
 
 * [Embedded payloads and RO-Crates](https://github.com/cs3org/OCM-API/tree/develop/extensions/Embedded.md)
 * [OpenGeoMesh](https://github.com/cs3org/OCM-API/tree/develop/extensions/OpenGeoMesh.md)
+* [Calendar event invitations](https://github.com/cs3org/OCM-API/tree/develop/extensions/CalendarEvent.md)
 
 ## Testing
 
