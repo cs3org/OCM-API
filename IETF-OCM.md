@@ -1354,6 +1354,13 @@ is more
 than a small implementation-defined skew tolerance in the future, or
 older than the verifier's freshness window.
 
+A valid signature covering `content-digest` does not prove that the
+field matches the body.  Verifiers MUST recompute the digest of the
+received message content [RFC9530] for every algorithm in the
+`Content-Digest` field that they recognise, and compare it with the
+value sent; they MUST NOT accept the field value without this
+recomputation.  Verifiers MUST reject the request if the field carries
+no recognised algorithm or if no recognised digest matches the body.
 A `Content-Digest` header value carrying multiple algorithms MUST have
 every recognised digest match the body; a single match alongside a
 recognised mismatch MUST be treated as an integrity failure.
