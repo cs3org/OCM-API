@@ -94,9 +94,9 @@ which decouples the two concerns.  An OCM Server delegates the serving
 of one or more access protocols to one or more Protocol Servers.  The
 OCM Server remains the single party that the rest of the federation
 interacts with: it performs OCM API Discovery, receives and sends Share
-Creation Notifications.  The Protocol Server serves the actual Resource
-access protocol, authorizing requests by independently verifying the
-access tokens issued by the OCM Server.
+Creations.  The Protocol Server serves the actual Resource access
+protocol, authorizing requests by independently verifying the access
+tokens issued by the OCM Server.
 
 Two properties of [OCM] make this delegation possible without
 provisioning the Share's `sharedSecret` to the Protocol Server:
@@ -148,9 +148,9 @@ The key words "MUST", "MUST NOT", "REQUIRED", "SHALL", "SHALL NOT",
 shown here.
 
 This document reuses the following terms as defined in [OCM]:
-_Resource_, _Share_, _Share Creation Notification_, _Sending Server_,
-_Receiving Server_, _Sending Party_, _Receiving Party_, _OCM Address_,
-_OCM Server_, and _Code Flow_.
+_Resource_, _Share_, _Share Creation_, _Sending Server_, _Receiving
+Server_, _Sending Party_, _Receiving Party_, _OCM Address_, _OCM
+Server_, and _Code Flow_.
 
 In addition, we define:
 
@@ -276,7 +276,7 @@ The numbered steps are:
 protocols offered in the Share.
 3. The Protocol Server verifies the request signature, stores the Share
    Record and acknowledges.
-4. The OCM Server sends the Share Creation Notification to the Receiving
+4. The OCM Server sends the Share Creation to the Receiving
    Server, exactly as specified in [OCM].  The protocol endpoints
 advertised in the notification point (directly or via a reverse proxy)
 at the Protocol Server.
@@ -358,12 +358,11 @@ each Share only when the first request for it arrives.
     |            |              |    response              |
 ~~~
 
-The Share Creation Notification in step 2 is a legacy [OCM] share: it
-carries the `sharedSecret` and does not include `must-exchange-token`,
-because the Receiving Server cannot honor it.  The Protocol Server
-validates the presented credential by introspecting it at the OCM Server
-(steps 5 and 6) and authorizes the request from the introspection
-response.
+The Share Creation in step 2 is a legacy [OCM] share: it carries the
+`sharedSecret` and does not include `must-exchange-token`, because the
+Receiving Server cannot honor it.  The Protocol Server validates the
+presented credential by introspecting it at the OCM Server (steps 5 and
+6) and authorizes the request from the introspection response.
 
 Introspected Integration composes with Provisioned Integration for the
 same Share: in that case the introspection response identifies the
@@ -419,10 +418,10 @@ back channel: a share preparation request, by which the OCM Server sends
 the information needed for issuance (the parties, the `providerId` or
 the `ocm_ip` contents, the expiration) and receives in response a
 `sharedSecret` minted by the Token Server.  The OCM Server forwards that
-secret to the Receiving Server in the Share Creation Notification,
-without needing to retain it.  The code presented in the Code Flow is
-thereby validated by the very server that minted it, and the secret is
-never stored outside the Token Server.
+secret to the Receiving Server in the Share Creation, without needing to
+retain it.  The code presented in the Code Flow is thereby validated by
+the very server that minted it, and the secret is never stored outside
+the Token Server.
 
 In such a deployment the OCM Server is reduced to pure federation logic:
 discovery, Share bookkeeping, notifications and invites, with both token
@@ -442,7 +441,7 @@ Receiving Party MUST be indistinguishable from a deployment in which the
 Sending Server serves the access protocols itself:
 
 * The protocol endpoints advertised in OCM API Discovery and in Share
-Creation Notifications are ordinary URIs (or `host:port` addresses for
+  Creations are ordinary URIs (or `host:port` addresses for
 SSH); whether they are served by the OCM Server, by a reverse proxy in
 front of a Protocol Server, or by a Protocol Server on a different
 hostname is invisible at the OCM layer.
@@ -541,11 +540,11 @@ covered components, content-digest matching and `created` freshness.
 Server identity MUST NOT be inferred from a label or key identifier.
 Reject the request with HTTP status 401 on any verification failure.
 
-Note that, unlike the Share Creation Notification of [OCM], where the
-verification key is discovered from the `sender` field of an arbitrary
-remote server, the allowlist check in step 2 happens before any key
-fetching: a Protocol Server never fetches keys from, or processes
-payloads of, servers it is not paired with.
+Note that, unlike the Share Creation of [OCM], where the verification
+key is discovered from the `sender` field of an arbitrary remote server,
+the allowlist check in step 2 happens before any key fetching: a
+Protocol Server never fetches keys from, or processes payloads of,
+servers it is not paired with.
 
 If the Protocol Server is deployed behind a TLS-terminating reverse
 proxy, it MUST reconstruct the `@target-uri` that the OCM Server signed
@@ -558,14 +557,14 @@ To provision a Share, the OCM Server MUST send a Share Provisioning
 Request:
 
 * to `{integrationAPI}/shares`,
-* before sending the corresponding Share Creation Notification to the
+* before sending the corresponding Share Creation to the
 Receiving Server (see Lifecycle below),
 * with a request body containing a JSON document as described below.
 
 ### Fields
 
 The request body contains the fields listed below from the Share
-Creation Notification object of [OCM] that the OCM Server intends to
+Creation object of [OCM] that the OCM Server intends to
 send to the Receiving Server.  Every `sharedSecret` field, in every
 protocol entry, MUST be removed.  The Integration API never transfers a
 `sharedSecret` to the Protocol Server.  Introspected Integration is
@@ -595,8 +594,8 @@ and `targets`).
 `senderDisplayName`, `expiration` - as in [OCM]; informational, except
 `expiration`, which the Protocol Server SHOULD honor (see Lifecycle).
 
-Additional fields from the Share Creation Notification MAY be present
-and MUST be ignored if not understood.
+Additional fields from the Share Creation MAY be present and MUST be
+ignored if not understood.
 
 ### The providerId
 
@@ -611,11 +610,11 @@ issues for this Share (via its `tokenEndPoint`) to exactly the
 document (see Token Issuance by the OCM Server) otherwise leaves at the
 OCM Server's discretion.
 * The `providerId` is an identifier, not a credential: the Receiving
-Server learns it from the Share Creation Notification anyway.
-Possession of a `providerId` MUST NOT grant any access by itself; all
-front channel authorization derives from the verified access token.
-Consequently, the `providerId` does not need to be unguessable, and it
-MAY appear in URLs and logs.
+Server learns it from the Share Creation anyway.  Possession of a
+`providerId` MUST NOT grant any access by itself; all front channel
+authorization derives from the verified access token.  Consequently, the
+`providerId` does not need to be unguessable, and it MAY appear in URLs
+and logs.
 
 ### Response
 
@@ -630,9 +629,9 @@ object of [OCM].
 When the response contains a `protocol` object, the OCM Server SHOULD
 use its field values (for example, a per-share `uri` allocated by the
 Protocol Server) when constructing the corresponding protocol entries of
-the outbound Share Creation Notification, in place of statically
-configured values from the pairing.  This allows a Protocol Server to
-allocate endpoints dynamically, per Share.
+the outbound Share Creation, in place of statically configured values
+from the pairing.  This allows a Protocol Server to allocate endpoints
+dynamically, per Share.
 
 Two restrictions apply to the response `protocol` object:
 
@@ -778,10 +777,10 @@ cached for more than a brief interval.
 ## Token Issuance by the OCM Server
 
 Token issuance follows the Code Flow of [OCM]: the Receiving Server
-exchanges the `sharedSecret` from the Share Creation Notification for an
-access token at the OCM Server's `tokenEndPoint`.  [OCM] treats the
-issued `access_token` as an opaque bearer credential and leaves its
-format at the issuer's discretion.  This document profiles that format.
+exchanges the `sharedSecret` from the Share Creation for an access token
+at the OCM Server's `tokenEndPoint`.  [OCM] treats the issued
+`access_token` as an opaque bearer credential and leaves its format at
+the issuer's discretion.  This document profiles that format.
 
 For every Share in Provisioned or Self-Contained Integration, the
 `access_token` MUST be a JWT conforming to the JWT Profile for OAuth 2.0
@@ -983,9 +982,9 @@ through which an `ocm_ip` claim could travel.
 
 In Provisioned Integration, the OCM Server MUST send the Share
 Provisioning Request, and receive a success response, before sending the
-Share Creation Notification to the Receiving Server.  If provisioning
-fails, the OCM Server MUST NOT create the Share: otherwise the Receiving
-Party would be notified of a Share whose Resource access cannot work.
+Share Creation to the Receiving Server.  If provisioning fails, the OCM
+Server MUST NOT create the Share: otherwise the Receiving Party would be
+notified of a Share whose Resource access cannot work.
 
 ## Revocation and Expiration
 
@@ -1089,18 +1088,18 @@ Server is trusted with token-signing authority and with the Share and
 identity information needed to issue credentials.
 
 Provisioned and Introspected Integration disclose the full Share
-Creation Notification payload to the Protocol Server with every
-`sharedSecret` removed.  Depending on the Share, this can include the
-sender, owner, Receiving Party, display names, Resource name and
-description, Resource and Share types, protocol endpoints, permissions,
-expiration, and extension metadata.  Provisioned Integration transfers
-this information over the signed back channel before Resource access
-and normally stores it as a Share Record.  Introspected Integration
-transfers it through the additional introspection exchange and permits
-the resulting response to be cached until its stated expiration.  In
-addition to the Share information returned by introspection, the
-Protocol Server receives the presented `sharedSecret` itself and may use
-or retain it as permitted under Secret Handling.
+Creation payload to the Protocol Server with every `sharedSecret`
+removed.  Depending on the Share, this can include the sender, owner,
+Receiving Party, display names, Resource name and description, Resource
+and Share types, protocol endpoints, permissions, expiration, and
+extension metadata.  Provisioned Integration transfers this information
+over the signed back channel before Resource access and normally stores
+it as a Share Record.  Introspected Integration transfers it through the
+additional introspection exchange and permits the resulting response to
+be cached until its stated expiration.  In addition to the Share
+information returned by introspection, the Protocol Server receives the
+presented `sharedSecret` itself and may use or retain it as permitted
+under Secret Handling.
 
 Self-Contained Integration discloses slightly less information.  The
 JWT presented to the Protocol Server contains the `ocm_ip` claim with
@@ -1396,9 +1395,9 @@ Integration examples follow at the end.
 ## Share Provisioning Request
 
 The OCM Server pushes the Share to the Protocol Server before notifying
-the Receiving Server.  The body is the Share Creation Notification with
-every `sharedSecret` removed (line breaks in the signature headers for
-display purposes only):
+the Receiving Server.  The body is the Share Creation with every
+`sharedSecret` removed (line breaks in the signature headers for display
+purposes only):
 
 <sourcecode type="http" anchor="ip-provisioning-request-example">
 POST /services/ocm/shares HTTP/1.1
@@ -1450,11 +1449,10 @@ Content-Type: application/json
 { "status": "stored" }
 </sourcecode>
 
-The OCM Server then sends the Share Creation Notification to
-`receiver.example.org` per [OCM], with `must-exchange-token` in the
-protocol requirements and with the `webapp` entry pointing at the
-Protocol Server (and a fresh `sharedSecret`, which only the Receiving
-Server learns).
+The OCM Server then sends the Share Creation to `receiver.example.org`
+per [OCM], with `must-exchange-token` in the protocol requirements and
+with the `webapp` entry pointing at the Protocol Server (and a fresh
+`sharedSecret`, which only the Receiving Server learns).
 
 ## Access Token
 
@@ -1541,7 +1539,7 @@ storage system, paired with `cloud.example.org` for Self-Contained
 Integration.  No provisioning takes place; the gateway exposes no
 Integration API and keeps no Share Records.  Alice shares a folder with
 Bob, and the OCM Server advertises a `webdav` endpoint at the gateway in
-the Share Creation Notification.
+the Share Creation.
 
 When the Receiving Server performs the Code Flow at
 `https://cloud.example.org/ocm/token`, the issued JWT carries:
@@ -1597,7 +1595,7 @@ the PROPFIND read-only, scoped to the `uri` in the `ocm_ip` claim.
 
 `legacy.example.com` is a Receiving Server that does not support the
 `exchange-token` capability.  Alice shares the same kind of folder with
-Carol (`carol@legacy.example.com`).  The Share Creation Notification is
+Carol (`carol@legacy.example.com`).  The Share Creation is
 a legacy [OCM] share: the `webdav` entry points at `dav.example.org` and
 carries a `sharedSecret`, with no `must-exchange-token` requirement.
 `dav.example.org` is paired with `cloud.example.org` for Introspected
