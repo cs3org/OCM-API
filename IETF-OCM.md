@@ -2305,12 +2305,13 @@ To obtain an access token, the Receiving Server MUST send an HTTP POST
 request to the Sending Server’s {tokenEndPoint} as discovered in the
 OCM provider metadata, following section 4.4.2 of [RFC6749].  The
 request payload MUST be in `x-www-form-urlencoded` form, as shown
-in the following example:
+in the following example, where the discovered `tokenEndPoint` is
+`https://cloud.example.org/ocm/token`:
 
-<sourcecode type="http">
+<sourcecode type="http" anchor="code-flow-token-request-example">
 NOTE: '\' line wrapping per RFC 8792
 
-POST {tokenEndPoint} HTTP/1.1
+POST /ocm/token HTTP/1.1
 Host: cloud.example.org
 Content-Type: application/x-www-form-urlencoded
 Content-Digest: sha-256=:81kCnlO5UY/mZ8UgpxBWnq18GY3WhzJnDjOTvSvjbhw=:
@@ -2318,12 +2319,19 @@ Content-Length: 80
 Signature-Input: sig1=("@method" "@target-uri" "content-digest" \
   "content-length");created=1730815200;\
   keyid="receiver.example.org#key1";alg="ed25519";tag="ocm"
-Signature: sig1=:bM2sV2a4oM8pWc4Q8r9Zb8bQ7a2vH1kR9xT0yJ3uE4wO5lV6bZ\
-  1cP2rN3qD4tR5hC=:
+Signature: sig1=:G4kk2VEjJ8cpydHdxgDWNl6Ms7BxSwUXt+6xyIIzZJijRPy+IpFv\
+  IE4DJO5Dc8kYV3+gxkWZMR7vNUe4Zos3Bw==:
 
 grant_type=authorization_code&client_id=receiver.example.org&code=\
   my_secret_code
 </sourcecode>
+
+The `/ocm/token` path is illustrative: the request goes to the
+discovered `tokenEndPoint`, which is not a fixed path in the OCM API.
+The example signature can be verified with the Ed25519 test key
+`test-key-ed25519` defined in Appendix B.1.4 of [RFC9421], which the
+Receiving Server would publish in its JWK Set with the `kid`
+`receiver.example.org#key1`.
 
 The request MUST be signed using an HTTP Message Signature
 [RFC9421].  The `client_id` identifies the Receiving Server and MUST be
