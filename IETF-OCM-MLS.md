@@ -2030,7 +2030,7 @@ Federation by proposing its own removal, which requires no approval.
 
 Because the resulting epoch is agreed by every member, an expulsion
 takes effect for the whole Federation at once.  This is the guarantee
-the peer-announced model cannot offer, where an `OCM_SERVER_REMOVED`
+the peer-announced model cannot offer, where an `OCM_SERVER_LEFT`
 Notification only ever states that its sender itself is leaving, and
 an unwilling member cannot be expelled by the other members at all.
 
@@ -2060,11 +2060,11 @@ to derive the membership and to process subsequent Commits.
 
 The `OCM_SERVER_ADDED` notification of [OCM] SHOULD still be sent to a
 prospective member before it is admitted, and a server that leaves the
-group voluntarily SHOULD still send `OCM_SERVER_REMOVED` to the rest of
+group voluntarily SHOULD still send `OCM_SERVER_LEFT` to the rest of
 the group, consistently with the peer-announced model of [OCM].  They
 remain useful because they notify the administrators of remote servers
 regardless whether they can process the corresponding MLS messages.
-An expulsion, by contrast, has no `OCM_SERVER_REMOVED` counterpart: the
+An expulsion, by contrast, has no `OCM_SERVER_LEFT` counterpart: the
 expelled server instead learns of its expulsion once it can no longer
 process the group's Commits.
 
