@@ -345,7 +345,9 @@ paths:
               schema:
                 $ref: "#/components/schemas/400"
         "401":
-          description: Sender cannot be authenticated as a trusted service.
+          description: >
+            Sender cannot be authenticated, e.g. the request carries no HTTP
+            Message Signature or its signature does not verify.
           content:
             application/json:
               schema:
