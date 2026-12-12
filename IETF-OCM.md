@@ -3649,6 +3649,10 @@ The complete changelog is updated in the OCM-API GitHub repository.
 * Split the `write` permission of the `webdav` and `webapp` protocols
   into the finer-grained `create`, `update`, and `delete` permissions,
   keeping `write` as their union for backwards compatibility.
+* Improved and clarified the processing of Notifications. 
+* Renamed the "Share Creation Notification" action to "Share Creation",
+  to differentiate it from all other Notifications.
+* Fixed signatures and examples.
 
 ## Version 08
 * Introduced an `apps` array in the `webapp` protocol payload, listing
