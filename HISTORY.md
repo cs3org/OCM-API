@@ -72,5 +72,5 @@ The Open Cloud Mesh initiative started in 2015 within the [GÉANT Association](h
   * Third [IETF WG interim meeting](https://datatracker.ietf.org/meeting/interim-2026-ocm-02/session/ocm) to discuss the spec and the coming steps towards publication.
   * At the [EOSC Symposium 2026](https://eosc.eu/symposium-2026), EFSS systems belonging to several EOSC Nodes demonstrated OCM-based federation capabilities in production.
   * The [18th SIG-CISS meeting](https://wiki.geant.org/spaces/CISS/pages/1603469354/18th+SIG-CISS+Meeting+in+collaboration+with+SIG-NGN) featured updates on the EOSC Federation and on the OCM spec status.
-* Fourth [IETF WG interim meeting](https://datatracker.ietf.org/meeting/interim-2026-ocm-03/session/ocm) in November 2026 to plan for publication of the core spec.
+* Fourth [IETF WG interim meeting](https://datatracker.ietf.org/meeting/interim-2026-ocm-03/session/ocm) in November 2026 to discuss the security review and plan for publication of the core spec. An extension of the Sovereign Tech funding was granted, to allow for quicker progress on the necessary work ahead of publication.
 
