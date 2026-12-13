@@ -1,4 +1,4 @@
-"""Check that the Code Flow token request example in IETF-OCM.md verifies."""
+"""Check that the Token Exchange request example in IETF-OCM.md verifies."""
 
 import base64
 import hashlib
@@ -24,10 +24,10 @@ TARGET_URI = "https://cloud.example.org/ocm/token"
 def example():
     draft = (ROOT / "IETF-OCM.md").read_text()
     blocks = re.findall(
-        r'<sourcecode type="http" anchor="code-flow-token-request-example">'
+        r'<sourcecode type="http" anchor="token-exchange-request-example">'
         r'\n(.*?)\n</sourcecode>', draft, re.S)
     if len(blocks) != 1:
-        raise ValueError("expected one code-flow-token-request-example block")
+        raise ValueError("expected one token-exchange-request-example block")
     header, text = blocks[0].split("\n\n", 1)
     assert header == "NOTE: '\\' line wrapping per RFC 8792"
     # RFC 8792 single-backslash unfolding.
@@ -38,7 +38,7 @@ def example():
     return request_line, headers, body.encode()
 
 
-class CodeFlowExample(unittest.TestCase):
+class TokenExchangeExample(unittest.TestCase):
     def setUp(self):
         self.request_line, self.headers, self.body = example()
 

@@ -64,7 +64,7 @@ flowchart LR
   requests.
 - `/notifications` carries traffic in both directions; signing follows
   the notification actor, not the endpoint name.
-- The Code Flow token request is signed by the Receiving Server (token
+- The Token Exchange request is signed by the Receiving Server (token
   client) and verified by the Sending Server.
 - Verifiers SHOULD fetch JWKS from `/.well-known/jwks.json` when
   `http-sig` is advertised.

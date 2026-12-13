@@ -61,4 +61,4 @@ flowchart TD
   to `sharedSecret` on failure.
 - `must-use-mfa` in requirements triggers MFA enforcement before access.
 - Signed POST to `{tokenEndPoint}` applies when the sender advertises
-  `http-sig`; see [Code Flow](../IETF-OCM.md#code-flow).
+  `http-sig`; see [Token Exchange](../IETF-OCM.md#token-exchange).

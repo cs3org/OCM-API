@@ -16,7 +16,7 @@ flowchart TD
     FETCH --> DOC["Parse discovery doc"]
     DOC --> C["capabilities[]"]
     C --> CCHK{"peer advertises<br/>exchange-token AND<br/>tokenEndPoint?"}
-    CCHK -- "Yes: peer supports<br/>code flow" --> CR["criteria[]"]
+    CCHK -- "Yes: peer supports<br/>token exchange" --> CR["criteria[]"]
     CCHK -- "No: lacks exchange-token<br/>or tokenEndPoint" --> CR
 
     CR --> CRCHK{"must-exchange-token<br/>in criteria[]?"}
