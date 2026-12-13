@@ -1137,9 +1137,9 @@ contain the following information about its OCM API:
   Sending Server's MFA requirements for a Share on their behalf.
   - `"exchange-token"` - to indicate that this OCM Server supports the
   OCM code flow via an [RFC6749]-compliant token endpoint.  When this
-  OCM Server acts as Sending Server, it hosts `tokenEndPoint`.  When it
-  acts as Receiving Server, it can honor inbound shares that require
-  token exchange.
+  OCM Server acts as Sending Server, it advertises `tokenEndPoint`.
+  When it acts as Receiving Server, it can honor inbound shares that
+  require token exchange.
   - `"http-sig"` - to indicate that this OCM Server supports
   [RFC9421] HTTP Message Signatures and advertises the public keys
   for signature verification, in the format specified by [RFC7517],
@@ -1207,10 +1207,10 @@ contain the following information about its OCM API:
   As with the Discovery Process, implementations MAY fallback to HTTP
   instead of HTTPS in testing setups.
   Example: `"https://cloud.example.org/ocm/jwks"`.
-* OPTIONAL: tokenEndPoint (string) - URL of the token endpoint hosted by
-  this OCM Server.  When this OCM Server acts as Sending Server, the
-  Receiving Server POSTs here to exchange a `sharedSecret` for a
-  short-lived bearer token.
+* OPTIONAL: tokenEndPoint (string) - Absolute URL of the token
+  endpoint designated by the Sending Server.  Its origin MAY differ
+  from that of the Discovery endpoint.  The Receiving Server POSTs
+  here to exchange a `sharedSecret` for a short-lived bearer token.
   Implementations that offer the `"exchange-token"` capability MUST
   provide this URL as well.
   Example: `"https://cloud.example.org/ocm/token"`.
@@ -1625,10 +1625,11 @@ described in [OCM-IP].
     A URI to access the Remote Resource.  The URI MAY be relative,
     such as a key or a UUID, in which case the prefix exposed by the
     `/.well-known/ocm` endpoint MUST be used to access the Resource,
-    or it MAY be absolute, including a hostname.  In all cases, for a
-    `folder` Resource, the composed URI acts as the root path, such
-    that other files located within it MUST be accessible by
-    appending their relative path to that URI.
+    or it MAY be absolute.  An absolute URI MAY have a different
+    origin from the Sending Server's Discovery endpoint.  In either
+    case, for a `folder` Resource, the composed URI acts as the root
+    path.  Other files within it MUST be accessible by appending
+    their relative paths to that URI.
   - REQUIRED sharedSecret (string)
     A secret to be used to access the Resource, such as
     a bearer token.  To prevent leaking it in logs it
@@ -2196,6 +2197,20 @@ Directory](#mls-based-directory).
 
 
 # Resource Access
+
+The Sending Server designates the token endpoint in Discovery and the
+WebDAV URI in the Share Creation.  Delegation to another origin does
+not change the Sending Server's identity.  The Receiving Server MUST
+send credentials only to destinations allowed by local policy.  For a
+relative WebDAV URI, it MUST check the URI resolved as described below.
+It MUST use HTTPS except in testing setups, where it MAY use HTTP
+with test credentials.
+
+The Receiving Server MUST NOT follow a redirect of a token request
+or an authenticated WebDAV request.  It MUST treat the redirect as a
+failure of that request.  If a required token exchange fails, access
+via that protocol MUST fail.  A failed WebDAV request MUST NOT cause
+the receiver to retry with the `sharedSecret` in place of a token.
 
 To access the Resource, the Receiving Server MAY use multiple ways,
 depending on the body of the Share Creation and the protocol required

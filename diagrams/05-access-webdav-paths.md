@@ -1,34 +1,34 @@
 # WebDAV Resource Access Paths
 
-Informative: WebDAV access decisions on the Receiving Server.
-Diagrams add no new normative rules; see IETF-OCM.md.
+The Receiving Server checks the token endpoint from discovery and
+the WebDAV URI from the share separately. This diagram illustrates
+[Resource Access](../IETF-OCM.md#resource-access) for `protocol.webdav`.
 
 ```mermaid
 flowchart TD
-    START["Receiving Server<br/>accesses WebDAV resource"]
-    START --> INS["Inspect<br/>protocol.webdav.requirements[]"]
-    INS --> MFA{"must-use-mfa<br/>present?"}
-    MFA -- "Yes" --> MFAY["Ensure MFA session<br/>before access"]
-    MFA -- "No" --> EXW{"must-exchange-token<br/>present?"}
-    MFAY --> EXW
-    EXW -- "Yes" --> SIGN{"http-sig<br/>capability?"}
-    SIGN -- "Yes" --> POSTS["Signed POST<br/>{tokenEndPoint}"]
-    SIGN -- "No" --> POSTU["POST {tokenEndPoint}"]
-    POSTS --> BEAR["Bearer-only access:<br/>PROPFIND + Authorization"]
-    POSTU --> BEAR
-    POSTS -- "exchange fails" --> NLEG["No legacy fallback<br/>(strict share)"]
-    POSTU -- "exchange fails" --> NLEG
-    EXW -- "No" --> PEER{"sender advertises<br/>exchange-token?"}
-    PEER -- "Yes" --> ATT{"http-sig<br/>capability?"}
-    ATT -- "Yes" --> POSTS2["Signed POST<br/>{tokenEndPoint}"]
-    ATT -- "No" --> POSTU2["POST<br/>{tokenEndPoint}"]
-    POSTS2 -- "success" --> BEAR
-    POSTU2 -- "success" --> BEAR
-    POSTS2 -- "fail -> legacy" --> LEG["sharedSecret WebDAV<br/>(legacy fallback)"]
-    POSTU2 -- "fail -> legacy" --> LEG
-    PEER -- "No" --> LEG
-    BEAR --> URI["Compose WebDAV URI<br/>sender-ocm-path + id"]
-    URI --> DONE["Resource access<br/>complete"]
+    START["Read sender discovery<br/>and WebDAV requirements"]
+    START --> EXW{"must-exchange-token?"}
+    EXW -- "Yes" --> TOKEN{"tokenEndPoint allowed<br/>by policy and HTTPS rules?"}
+    EXW -- "No" --> ATT{"Exchange offered<br/>and attempted?"}
+    ATT -- "Yes" --> TOKEN
+    ATT -- "No" --> LEG["Use sharedSecret"]
+    TOKEN -- "Yes" --> POST["Signed POST to tokenEndPoint"]
+    TOKEN -- "No" --> REQUIRED{"Exchange required?"}
+    POST -- "Success" --> BEAR["Use short-lived token"]
+    POST -- "Redirect or failure" --> REQUIRED
+    REQUIRED -- "Yes" --> STOP["Stop access"]
+    REQUIRED -- "No" --> LEG
+    BEAR --> MFA["Enforce must-use-mfa if present"]
+    LEG --> MFA
+    MFA --> URI{"Absolute WebDAV URI?"}
+    URI -- "Yes" --> ABS["Use the URI from the share"]
+    URI -- "No" --> REL["Resolve using the sender's<br/>discovered WebDAV prefix"]
+    ABS --> DAV{"WebDAV destination allowed<br/>by policy and HTTPS rules?"}
+    REL --> DAV
+    DAV -- "No" --> STOP
+    DAV -- "Yes" --> PROP["PROPFIND with selected credential"]
+    PROP -- "Success" --> DONE["Resource access complete"]
+    PROP -- "Redirect or failure" --> STOP
 
     classDef disc fill:#e8f0fe,stroke:#1a73e8,color:#174ea6
     classDef gate fill:#fef7e0,stroke:#b06000,color:#7a5900
@@ -40,25 +40,25 @@ flowchart TD
     classDef sign fill:#e0f7fa,stroke:#00838f,color:#006064
     classDef verify fill:#e8eaf6,stroke:#3949ab,color:#1a237e
 
-    class START,INS,URI disc
-    class MFA,EXW,SIGN,PEER,ATT gate
-    class MFAY,POSTU,POSTU2,BEAR,DONE ok
-    class POSTS,POSTS2 sign
-    class NLEG fail
+    class START,ABS,REL disc
+    class EXW,ATT,TOKEN,REQUIRED,MFA,URI,DAV gate
+    class BEAR,PROP,DONE ok
+    class POST sign
+    class STOP fail
     class LEG neutral
 ```
 
-- WebDAV URI composition uses the sender's
-  `resourceTypes[0].protocols.webdav` (`<sender-ocm-path>`, from the
-  sender's discovery queried at the share `sender` FQDN) plus the
-  share's `protocol.webdav.uri` as `<id>` when it is not a complete
-  URI; PROPFIND targets `https://<sender-host><sender-ocm-path>/<id>`.
-- When `must-exchange-token` is in `requirements[]`, the receiver MUST
-  exchange via `{tokenEndPoint}` and MUST NOT fall back to
-  `sharedSecret` (strict arm; see 03-discovery-sender-consume.md).
-- When the requirement is absent but the sender advertises
-  `exchange-token`, the receiver MAY attempt exchange and MAY fall back
-  to `sharedSecret` on failure.
+- [Discovery](../IETF-OCM.md#ocm-api-discovery) supplies
+  `tokenEndPoint` and the WebDAV prefix for a relative URI.
+  Either destination can have a different origin from discovery.
+  HTTP is limited to test setups with test credentials.
+- A redirect fails the request. The receiver never follows it.
+  If the [token request](../IETF-OCM.md#token-request) fails, only
+  optional exchange falls back to `sharedSecret`. The receiver still
+  checks the WebDAV destination before sending that credential.
+- A failed WebDAV request never triggers a retry with `sharedSecret`
+  in place of a token. See
+  [Resource Access](../IETF-OCM.md#resource-access).
 - `must-use-mfa` in requirements triggers MFA enforcement before access.
 - Signed POST to `{tokenEndPoint}` applies when the sender advertises
   `http-sig`; see [Code Flow](../IETF-OCM.md#code-flow).

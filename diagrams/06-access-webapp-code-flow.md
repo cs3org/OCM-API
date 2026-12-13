@@ -11,8 +11,8 @@ sequenceDiagram
     box Receiving Server
         participant RS as Receiving Server
     end
-    box Sending Server
-        participant TE as Sending Server tokenEndPoint
+    box Token service
+        participant TE as Advertised tokenEndPoint
     end
     box Sending WebApp
         participant SWA as protocol.webapp.uri
@@ -30,6 +30,12 @@ sequenceDiagram
             B-->>RS: MFA session established
         end
 
+        RS->>RS: Check tokenEndPoint against<br/>local policy and HTTPS rules
+        break Destination refused
+            RS-->>B: WebApp unavailable
+        end
+
+        Note over RS,TE: A redirect fails the exchange.<br/>No form is sent on failure.
         Note over RS,TE: sharedSecret stays<br/>server-side.
         Note over RS,TE: WebApp requirements carry<br/>must-exchange-token.
 
@@ -55,6 +61,9 @@ sequenceDiagram
 - The Receiving Server POSTs `sharedSecret` to the sender's
   `tokenEndPoint`; signing applies when the sender
   advertises `http-sig`.
+- The sender can delegate the endpoint to another origin. A redirect
+  there ends the exchange. The browser navigation on session expiry
+  is separate. See [Resource Access](../IETF-OCM.md#resource-access).
 - Presentation targets come from intersecting `protocol.webapp.targets`
   with `webapp-receive.targets` in discovery.
 - On session expiry the Sending WebApp navigates to

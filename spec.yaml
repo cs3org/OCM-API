@@ -1346,7 +1346,7 @@ components:
           type: string
           format: uri
           description: >
-            Optional URL of the Token Exchange endpoint hosted by the
+            Absolute URL of the token endpoint designated by the
             Sending Server. The URL is discovered from this field; it is not
             a fixed path in the OCM API. The Receiving Server POSTs here to
             obtain a short-lived bearer token in exchange for an authorization
@@ -1357,6 +1357,11 @@ components:
             [RFC9421] by the Receiving Server. See TokenRequest and
             TokenResponse for the request/response contract and the Code Flow
             section of the OCM Internet-Draft for normative procedure.
+
+            The origin MAY differ from that of the discovery endpoint.
+            The receiver MUST apply local policy before sending credentials,
+            use HTTPS except in test setups with test credentials, and
+            treat redirects as failures without following them.
 
             **HTTP Responses:**
             - 200: Token issued (application/json with TokenResponse schema)
@@ -1644,10 +1649,15 @@ components:
             uri:
               type: string
               description: >
-                An URI to access the remote resource. The URI MAY be relative,
+                A URI to access the remote resource. The URI MAY be relative,
                 such as a key or a UUID, in which case the prefix exposed by the
                 `/.well-known/ocm` endpoint MUST be used to access the resource, or
-                it MAY be absolute, including a hostname.
+                it MAY be absolute and have a different origin from the
+                discovery endpoint. Before sending credentials, the receiver
+                MUST apply local policy to the resolved URI and use HTTPS
+                except in test setups with test credentials. It MUST treat
+                redirects as failures without following them. A failure MUST
+                NOT trigger a retry with `sharedSecret` in place of a token.
                 In all cases, for a `folder` resource, the composed URI acts
                 as the root path, such that other files located within it MUST
                 be accessible by appending their relative path to that URI.
@@ -1695,8 +1705,8 @@ components:
                   MFA-authenticated. This requirement MAY be used if the
                   recipient provider exposes the `enforce-mfa` capability.
                 - `must-exchange-token` requires the recipient to exchange the given
-                  `sharedSecret` via a signed HTTPS request to tokenEndPoint at the
-                  Sending Server, in order to get a short-lived token to be used
+                  `sharedSecret` via a signed HTTPS request to the advertised
+                  `tokenEndPoint` to obtain a short-lived token to be used
                   for subsequent access [RFC6749]. This requirement MAY be used if
                   the Sending Server exposes the `exchange-token` capability and
                   `tokenEndPoint`, and MUST be included when the Receiving Server
@@ -1777,8 +1787,8 @@ components:
                   MFA-authenticated. This requirement MAY be used if the
                   recipient provider exposes the `enforce-mfa` capability.
                 - `must-exchange-token` requires the recipient to exchange the given
-                  `sharedSecret` via a signed HTTPS request to tokenEndPoint at the
-                  Sending Server, in order to get a short-lived token to be used
+                  `sharedSecret` via a signed HTTPS request to the advertised
+                  `tokenEndPoint` to obtain a short-lived token to be used
                   for subsequent access [RFC6749].
               items:
                 type: string
