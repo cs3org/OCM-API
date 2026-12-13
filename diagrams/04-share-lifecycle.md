@@ -17,7 +17,7 @@ flowchart TD
     ACC --> ACCESS["receiver accesses<br/>the resource"]
     NO_NTF --> ACCESS
     ACCESS --> N{"protocol?"}
-    N -- "webapp" --> WAPP["webapp access<br/>(see 06-access-<br/>webapp-code-flow)"]
+    N -- "webapp" --> WAPP["webapp access<br/>(see 06-access-<br/>webapp-token-exchange)"]
     N -- "webdav" --> EXW{"must-exchange-token<br/>in requirements[]?"}
     EXW -- "Yes" --> MUST["MUST exchange<br/>(strict; no legacy;<br/>see 05-access-webdav-paths)"]
     EXW -- "No (legacy only)" --> Q["sharedSecret access<br/>(legacy fallback)"]

@@ -105,9 +105,9 @@ provisioning the Share's `sharedSecret` to the Protocol Server:
 the URL advertised in the `jwksUri` field of its OCM API Discovery
 response, and signs its server-to-server requests using HTTP Message
 Signatures [RFC9421].
-2. The Code Flow lets the Receiving Server exchange the `sharedSecret`
-for an access token whose format [OCM] leaves entirely at the issuer's
-discretion.
+2. The [RFC6749]-compliant Token Exchange lets the Receiving Server
+exchange the `sharedSecret` for an access token whose format [OCM]
+leaves entirely at the issuer's discretion.
 
 OCM-IP uses that freedom: it requires the OCM Server to issue these
 access tokens as JWTs conforming to the JWT Profile for OAuth 2.0 Access
@@ -150,7 +150,7 @@ shown here.
 This document reuses the following terms as defined in [OCM]:
 _Resource_, _Share_, _Share Creation_, _Sending Server_, _Receiving
 Server_, _Sending Party_, _Receiving Party_, _OCM Address_, _OCM
-Server_, and _Code Flow_.
+Server_, and _Token Exchange_.
 
 In addition, we define:
 
@@ -181,7 +181,7 @@ claim, and no back channel is used.
 Protocol Server validates a presented credential by querying a token
 introspection endpoint [RFC7662] hosted by the OCM Server (or its
 delegated Token Server).  Defined for backwards compatibility with
-Receiving Servers that do not support the Code Flow.
+Receiving Servers that do not support the Token Exchange.
 * __ocm_ip Claim__ - A JWT claim, defined by this document, whose value
 is an object carrying the Share information a Protocol Server needs in
 order to serve a Share in Self-Contained Integration.
@@ -230,8 +230,9 @@ platform that starts a computational session per Share) SHOULD use
 Provisioned Integration, since Self-Contained Integration provides no
 signal to release such resources.  Introspected Integration SHOULD be
 used only where it is needed, namely for Shares towards Receiving
-Servers that cannot perform the token exchange; where the Code Flow is
-available, the other two modes avoid the per-request coupling.
+Servers that cannot perform the token exchange; where the Token
+Exchange is available, the other two modes avoid the per-request
+coupling.
 
 ## Provisioned Integration Flow
 
@@ -254,7 +255,7 @@ available, the other two modes avoid the per-request coupling.
     |            |              |             | 5. notify  |
     |            |              |             |----------->|
     |            | 6. Token Request           |            |
-    |            |    (Code Flow)             |            |
+    |            |    (Token Exchange)        |            |
     |            |<---------------------------|            |
     |            | 7. access_token (JWT)      |            |
     |            |--------------------------->|            |
@@ -282,7 +283,8 @@ advertised in the notification point (directly or via a reverse proxy)
 at the Protocol Server.
 5. The Receiving Server notifies the Receiving Party as usual.
 6. The Receiving Server exchanges the `sharedSecret` for an access token
-   at the OCM Server's `tokenEndPoint`, using the Code Flow of [OCM].
+   at the OCM Server's `tokenEndPoint`, using the Token Exchange of
+   [OCM].
 7. The OCM Server issues a signed JWT access token whose `client_id`
    claim equals the `providerId` of the Share provisioned in step 2.
 8. The Receiving Server (or the Receiving Party's user agent, depending
@@ -308,7 +310,7 @@ serves the protocol-specific Resource access.
     |            |              |             | 3. notify  |
     |            |              |             |----------->|
     |            | 4. Token Request           |            |
-    |            |    (Code Flow)             |            |
+    |            |    (Token Exchange)        |            |
     |            |<---------------------------|            |
     |            | 5. access_token (JWT       |            |
     |            |    with ocm_ip claim)      |            |
@@ -419,9 +421,9 @@ the information needed for issuance (the parties, the `providerId` or
 the `ocm_ip` contents, the expiration) and receives in response a
 `sharedSecret` minted by the Token Server.  The OCM Server forwards that
 secret to the Receiving Server in the Share Creation, without needing to
-retain it.  The code presented in the Code Flow is thereby validated by
-the very server that minted it, and the secret is never stored outside
-the Token Server.
+retain it.  The secret presented in the Token Exchange is thereby
+validated by the very server that minted it, and the secret is never
+stored outside the Token Server.
 
 In such a deployment the OCM Server is reduced to pure federation logic:
 discovery, Share bookkeeping, notifications and invites, with both token
@@ -776,7 +778,7 @@ cached for more than a brief interval.
 
 ## Token Issuance by the OCM Server
 
-Token issuance follows the Code Flow of [OCM]: the Receiving Server
+Token issuance follows the Token Exchange of [OCM]: the Receiving Server
 exchanges the `sharedSecret` from the Share Creation for an access token
 at the OCM Server's `tokenEndPoint`.  [OCM] treats the issued
 `access_token` as an opaque bearer credential and leaves its format at
@@ -1166,11 +1168,11 @@ published through the OCM Server's JWKS.
 The Protocol Server does handle bearer access tokens on the front
 channel.  These MUST be treated as confidential, MUST NOT be placed in
 URLs, and SHOULD NOT be logged or persisted beyond their lifetime,
-consistent with the Code Flow considerations of [OCM].
+consistent with the Token Exchange considerations of [OCM].
 
 ## Legacy Shared-Secret Access Requires Introspection
 
-Without the Code Flow, the only credential is the long-lived
+Without the Token Exchange, the only credential is the long-lived
 `sharedSecret` itself, which the Receiving Server presents directly on
 the front channel.  The Protocol Server cannot validate it on its own.
 A Protocol Server MUST NOT accept a front-channel credential other than
@@ -1456,7 +1458,7 @@ with the `webapp` entry pointing at the Protocol Server (and a fresh
 
 ## Access Token
 
-When the Receiving Server performs the Code Flow at
+When the Receiving Server performs the Token Exchange at
 `https://cloud.example.org/ocm/token`, the issued JWT carries the JOSE
 header:
 
@@ -1541,7 +1543,7 @@ Integration API and keeps no Share Records.  Alice shares a folder with
 Bob, and the OCM Server advertises a `webdav` endpoint at the gateway in
 the Share Creation.
 
-When the Receiving Server performs the Code Flow at
+When the Receiving Server performs the Token Exchange at
 `https://cloud.example.org/ocm/token`, the issued JWT carries:
 
 ~~~ json
@@ -1679,7 +1681,8 @@ shall be removed when going to RFC last call.
 # Acknowledgements
 
 This protocol generalizes a working integration between Nextcloud and
-JupyterHub developed at SUNET, and builds directly on the Code Flow, JWT
+JupyterHub developed at SUNET, and builds directly on the Token
+Exchange, JWT
 access token, and HTTP Message Signature work in the Open Cloud Mesh
 specification.  Thanks to the OCM community for the discussions that
 shaped the webapp sharing design this document extends, and in

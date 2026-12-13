@@ -1136,10 +1136,10 @@ contain the following information about its OCM API:
   - `"enforce-mfa"` - to indicate that this OCM Server can apply a
   Sending Server's MFA requirements for a Share on their behalf.
   - `"exchange-token"` - to indicate that this OCM Server supports the
-  OCM code flow via an [RFC6749]-compliant token endpoint.  When this
-  OCM Server acts as Sending Server, it hosts `tokenEndPoint`.  When it
-  acts as Receiving Server, it can honor inbound shares that require
-  token exchange.
+  OCM token exchange via an [RFC6749]-compliant token endpoint.  When
+  this OCM Server acts as Sending Server, it hosts `tokenEndPoint`.
+  When it acts as Receiving Server, it can honor inbound shares that
+  require token exchange.
   - `"http-sig"` - to indicate that this OCM Server supports
   [RFC9421] HTTP Message Signatures and advertises the public keys
   for signature verification, in the format specified by [RFC7517],
@@ -1165,13 +1165,12 @@ contain the following information about its OCM API:
   - `"must-use-http-sig"` - to indicate that API requests
   without http signatures will be rejected.
   - `"must-exchange-token"` - to indicate that when this OCM Server
-  acts as Receiving Server, it requires the code flow for all inbound
-  shares.  Shares that do not include `must-exchange-token` in
-  the requirements of each protocol offered for access will be
-  rejected.  An
-  OCM Server advertising this criterium MUST also expose the
-  `exchange-token` capability.  See the [Code Flow](#code-flow)
-  section.
+  acts as Receiving Server, it requires an [RFC6749]-compliant token
+  exchange for all inbound shares.  Shares that do not include
+  `must-exchange-token` in the requirements of each protocol offered
+  for access will be rejected.  An OCM Server advertising this
+  criterium MUST also expose the `exchange-token` capability.  See
+  the [Token Exchange](#token-exchange) section.
   Informative: The string `must-exchange-token` also appears in
   `protocol.*.requirements[]` on outbound shares.  The binding between
   receiver `criteria[]` and sender `requirements[]` is defined in
@@ -1429,18 +1428,18 @@ To create a Share, the Sending Server SHOULD make a HTTP POST request
 * using TLS
 * using httpsig [RFC9421]
 
-Before constructing the notification, the Sending Server MUST query
-the Receiving Server's OCM API Discovery endpoint.  If the Receiving
-Server advertises `must-exchange-token` in its `criteria` and the
-Sending Server exposes the `exchange-token` capability with a
-`tokenEndPoint`, the Sending Server MUST include `must-exchange-token`
-in the requirements of each protocol offered for access and MUST NOT
-fall back to legacy shared-secret access.  If the Receiving
-Server advertises `must-exchange-token` but the Sending Server does
-not expose the `exchange-token` capability or does not have a
-`tokenEndPoint`, the Sending Server MUST NOT create the share, 
-as the Receiving Server would reject any notification that lacks 
-the code-flow requirement.
+Before constructing the payload, the Sending Server MUST query the
+Receiving Server's OCM API Discovery endpoint.  If the Receiving Server
+advertises `must-exchange-token` in its `criteria` and the Sending
+Server exposes the `exchange-token` capability with a `tokenEndPoint`,
+the Sending Server MUST include `must-exchange-token` in the
+requirements of each protocol offered for access and MUST NOT fall
+back to legacy shared-secret access.  If the Receiving Server
+advertises `must-exchange-token` but the Sending Server does not
+expose the `exchange-token` capability or does not have a
+`tokenEndPoint`, the Sending Server MUST NOT create the share, as the
+Receiving Server would reject any Share that lacks the token-exchange
+requirement.
 If the Receiving Server does not advertise `must-exchange-token` in its
 `criteria`, the Sending Server MAY still include `must-exchange-token`
 voluntarily.
@@ -1459,16 +1458,16 @@ For backwards compatibility reasons, the Sending Server MAY still send
 a share with the `file, user, webdav` combination if the Receiving
 server does not advertise it, as it MAY be assumed to be supported.
 
-When the notification includes `protocol.webapp`, the Sending Server
+When the payload includes `protocol.webapp`, the Sending Server
 MUST expose the `exchange-token` capability and a `tokenEndPoint`,
-because WebApp access requires the Receiving Server to exchange
-`protocol.webapp.sharedSecret` before presenting the WebApp to the
-browser.  If the Sending Server cannot offer this code flow, it MUST NOT
-include `protocol.webapp` in the notification.  A Sending Server MAY
-serve Web apps either from the same hosting infrastructure or from
-external servers in the same organization: to facilitate the integration
-of external servers, the RECOMMENDED reference implementation is
-described in [OCM-IP].
+because WebApp access requires the Receiving Server to use
+`protocol.webapp.sharedSecret` as refresh token to be exchanged for
+an access token, before presenting the WebApp to the browser.  If the
+Sending Server cannot offer a token exchange, it MUST NOT include
+`protocol.webapp` in the payload.  A Sending Server MAY serve Web apps
+either from the same hosting infrastructure or from external servers
+in the same organization: to facilitate the integration of external
+servers, [OCM-IP] is the RECOMMENDED reference implementation.
 
 ## Fields
 
@@ -1713,11 +1712,12 @@ described in [OCM-IP].
   - REQUIRED sharedSecret (string)
     A secret for accessing the remote web app.  To give access to the
     remote app, the receiver MUST first exchange this value at the
-    Sending Server's {tokenEndPoint} using the Code Flow, then perform
-    an HTTP POST request to the given `uri` with the resulting bearer
-    token in a form field named `access_token` (see
-    [Resource Access](#resource-access)).  The shared secret MUST NOT
-    be exposed to the browser and MUST NOT appear in any URI.
+    Sending Server's {tokenEndPoint} using the [RFC6749]-compliant
+    Token Exchange, then perform an HTTP POST request to the given
+    `uri` with the resulting bearer token in a form field named
+    `access_token` (see [Resource Access](#resource-access)).  The
+    shared secret MUST NOT be exposed to the browser and MUST NOT
+    appear in any URI.
   - OPTIONAL apps (array of objects)
     The web applications available at the Sending Server to access
     the Shared Resource.  This is useful in particular when the
@@ -2219,12 +2219,13 @@ procedure is as follows:
      signed POST request to the path in the Sending Server’s
      {tokenEndPoint}, to exchange the `protocol.webdav.sharedSecret`
      token for a short-lived bearer token, and only use that bearer
-     token to access the Resource (See the [Code Flow](#code-flow)
-     section).  If the `must-exchange-token` requirement is not present
-     and the discovery inspected at step 1 exposes the `exchange-token`
-     capability with a `tokenEndPoint`, the receiver MAY attempt the
-     token exchange as above, but it MUST fall back to the following
-     steps should the process fail.
+     token to access the Resource (See the
+     [Token Exchange](#token-exchange) section).  If the
+     `must-exchange-token` requirement is not present and the
+     discovery inspected at step 1 exposes the `exchange-token`
+     capability with a `tokenEndPoint`, the receiver MAY attempt
+     the token exchange as above, but it MUST fall back to the
+     following steps should the process fail.
 3.2. If it includes `must-use-mfa`, the Receiving Server MUST ensure
      that the Receiving Party has been authenticated with MFA, or prompt
      the consumer in order to elevate their session, if applicable.
@@ -2260,11 +2261,11 @@ procedure is as follows:
    their session, if applicable.  The receiver MUST NOT place the
    `protocol.webapp.sharedSecret` in the URI and MUST NOT expose it to
    the browser.  Instead, the receiver MUST first exchange it at the
-   Sending Server's {tokenEndPoint} using the Code Flow, then deliver
-   the resulting bearer token to the web app via an HTTP POST to
-   `protocol.webapp.uri` with the token carried in a form field named
-   `access_token` along with another form field named
-   `expired_session_redirect_uri`.  The
+   Sending Server's {tokenEndPoint} using the [RFC6749]-compliant
+   Token Exchange, then deliver the resulting bearer token to the web
+   app via an HTTP POST to `protocol.webapp.uri` with the token
+   carried in a form field named `access_token` along with another
+   form field named `expired_session_redirect_uri`.  The
    `expired_session_redirect_uri` value MUST be an absolute HTTPS URI
    controlled by the Receiving Server.  The Sending WebApp MAY navigate
    the browser to this URI when the posted session expires so that the
@@ -2282,25 +2283,24 @@ SHOULD support requests to URLs such as
 `https://<sender-host><sender-ocm-path>/path/to/resource.txt`.
 
 
-# Code Flow
+# Token Exchange
 
-This section defines the procedure for issuing short-lived bearer access
-tokens for use by the Receiving Server when accessing a resource shared
-through OCM.  The mechanism is aligned with the OAuth 2.0
-*authorization_code* grant type but is performed entirely as a
-server to server interaction between the Sending and Receiving Servers.
-No user interaction or redirect is involved. [RFC6749]
+This section defines the procedure for issuing short-lived bearer
+access tokens for use by the Receiving Server when accessing a
+Resource shared through OCM.  The mechanism uses the OAuth 2.0 refresh
+token grant type, with the `sharedSecret` issued as part of the Share
+Creation serving as the refresh token [RFC6749].
 
 ## Token Request
 
 To obtain an access token, the Receiving Server MUST send an HTTP POST
 request to the Sending Server’s {tokenEndPoint} as discovered in the
-OCM provider metadata, following section 4.4.2 of [RFC6749].  The
-request payload MUST be in `x-www-form-urlencoded` form, as shown
+OCM provider metadata, following section 6 of [RFC6749].  The request
+payload MUST be in `application/x-www-form-urlencoded` form, as shown
 in the following example, where the discovered `tokenEndPoint` is
 `https://cloud.example.org/ocm/token`:
 
-<sourcecode type="http" anchor="code-flow-token-request-example">
+<sourcecode type="http" anchor="token-exchange-request-example">
 NOTE: '\' line wrapping per RFC 8792
 
 POST /ocm/token HTTP/1.1
@@ -2314,30 +2314,39 @@ Signature-Input: sig1=("@method" "@target-uri" "content-digest" \
 Signature: sig1=:G4kk2VEjJ8cpydHdxgDWNl6Ms7BxSwUXt+6xyIIzZJijRPy+IpFv\
   IE4DJO5Dc8kYV3+gxkWZMR7vNUe4Zos3Bw==:
 
-grant_type=authorization_code&client_id=receiver.example.org&code=\
-  my_secret_code
+grant_type=refresh_token&client_id=receiver.example.org&refresh_token=\
+  my_shared_secret
 </sourcecode>
 
 The `/ocm/token` path is illustrative: the request goes to the
 discovered `tokenEndPoint`, which is not a fixed path in the OCM API.
+The `refresh_token` parameter MUST contain the original `sharedSecret`
+issued by the Sending Server in the Share Creation Notification.  The
+`sharedSecret` therefore has the role of an OAuth 2.0 [RFC6749]
+refresh token and MUST be used as such when requesting access tokens.
+
+The Sending Server MUST verify that the authenticated Receiving Server
+is the one associated with the refresh token and that the associated
+Share remains valid and authorized.  The Sending Server MUST NOT reject
+a refresh token merely because it has previously been used to obtain an
+access token. The same refresh token MAY be used repeatedly to obtain
+new access tokens.
+
+The request MUST be signed using an HTTP Message Signature [RFC9421].
+The `client_id` identifies the Receiving Server and MUST be set to its
+OCM Server Address.  Additional parameters defined in [RFC6749] for the
+refresh token grant type MAY be included, but MUST be ignored.
+
 The example signature can be verified with the Ed25519 test key
 `test-key-ed25519` defined in Appendix B.1.4 of [RFC9421], which the
-Receiving Server would publish in its JWK Set with the `kid`
+Receiving Server would publish in its JWK Set with a `kid` set to
 `receiver.example.org#key1`.
-
-The request MUST be signed using an HTTP Message Signature
-[RFC9421].  The `client_id` identifies the Receiving Server and MUST be
-set to its OCM Server Address.  The `code` parameter carries
-the authorization secret that was issued by the Sending Server in the
-Share Creation.  It is allowed to send the additional parameters defined
-in [RFC6749] for the `authorization_code` grant type, but they MUST be
-ignored.
 
 ## Token Response
 
-If the request is valid and the code is accepted, the Sending Server
-MUST respond with HTTP 200 OK and a OAuth-compliant JSON object
-containing the issued token:
+If the request is valid and the refresh token is accepted, the Sending
+Server MUST respond with HTTP 200 OK and a OAuth-compliant JSON object
+containing the issued access token:
 
 ~~~
 {
@@ -2352,10 +2361,11 @@ The `access_token` is an opaque bearer credential with no internal
 structure visible to the Receiving Server.  The token authorizes the
 Receiving Server to access the shared resource using the appropriate
 transport protocol (e.g., WebDAV).  The `expires_in` value indicates
-the token lifetime in seconds.  No `refresh_token` is issued, instead
-the same request to the {tokenEndPoint} MUST be repeated before the
-`access_token` has expired, to recieve a new `access_token` that can
-then be used in the same manner.
+the token lifetime in seconds.  No new `refresh_token` is issued in the
+response.  Instead, the original `sharedSecret` remains valid and MUST
+be reused in subsequent requests to the {tokenEndPoint} to obtain new
+access tokens.  Its validity is tied to that of the associated Share:
+revoking or expiring the Share makes the `sharedSecret` invalid.
 
 ## Error Responses
 
@@ -2375,7 +2385,7 @@ Permitted error codes are `invalid_request`, `invalid_client`,
 
 The directional contract depends first on whether the share is strict.
 For strict shares, the Receiving Server's advertised behavior determines
-whether the Sending Server can require code flow.  For non-strict
+whether the Sending Server can require token exchange.  For non-strict
 shares, the Sending Server's advertised behavior determines whether
 token exchange is available in addition to legacy access.
 
@@ -2397,8 +2407,8 @@ token exchange is available in addition to legacy access.
 
 The following examples illustrate typical end-to-end outcomes:
 
-1.  Strict required code flow: Provider A acts as Sending Server and
-    exposes the `exchange-token` capability with a `tokenEndPoint`.
+1.  Strict required token exchange: Provider A acts as Sending Server
+    and exposes the `exchange-token` capability with a `tokenEndPoint`.
     Provider B acts as Receiving Server and advertises both
     `exchange-token` and `must-exchange-token`.  After discovering B's
     `must-exchange-token` criteria, A MUST include `must-exchange-token`
@@ -2412,20 +2422,20 @@ The following examples illustrate typical end-to-end outcomes:
     Resource, it MAY attempt the token exchange at A's `tokenEndPoint`,
     but if that exchange fails it MUST fall back to the legacy
     `sharedSecret`.
-3.  Legacy share to a code-flow-capable peer: Provider A does not
+3.  Legacy share to a token-exchange-capable peer: Provider A does not
     expose the `exchange-token` capability.  Provider B does expose
     `exchange-token`, so B is capable of honoring strict inbound shares
     from other peers.  Because A does not advertise a `tokenEndPoint`,
     A can only send a legacy share and B can only use legacy
     shared-secret access for that share.
 4.  Asymmetric role behavior: Provider A exposes `exchange-token` and
-    `must-exchange-token`, so it can require code flow for inbound
+    `must-exchange-token`, so it can require token exchange for inbound
     shares when it acts as Receiving Server.  When A later acts as
     Sending Server toward Provider B, and B does not advertise
-    `must-exchange-token`, A MAY omit `must-exchange-token`.  B may then
-    attempt token exchange against A's `tokenEndPoint` or fall back to
-    legacy access.  A therefore accepts strict inbound shares while
-    still choosing a legacy-compatible outbound share.
+    `must-exchange-token`, A MAY omit `must-exchange-token`.  B may
+    then attempt token exchange against A's `tokenEndPoint` or fall
+    back to legacy access.  A therefore accepts strict inbound shares
+    while still choosing a legacy-compatible outbound share.
 
 
 # IANA Considerations
@@ -2930,7 +2940,7 @@ The legacy format of an OCM Share Notification with shared secrets is
 only provided for backwards compatibility with existing implementations.
 Implementers SHOULD NOT use it and prefer short-lived tokens instead.
 
-##  Code Flow
+##  Token Exchange
 
 All `{tokenEndPoint}` requests MUST be transmitted over HTTPS and
 signed using HTTP Signatures.  As with the Discovery Process,
@@ -3652,6 +3662,9 @@ The complete changelog is updated in the OCM-API GitHub repository.
 * Improved and clarified the processing of Notifications. 
 * Renamed the "Share Creation Notification" action to "Share Creation",
   to differentiate it from all other Notifications.
+* Renamed the "Code Flow" to "Token Exchange", and added explicit
+  references to [RFC6749].  The text and the example now refer to
+  `refresh_token` as opposed to `authorization_code`.
 * Fixed signatures and examples.
 
 ## Version 08
@@ -3726,7 +3739,7 @@ The complete changelog is updated in the OCM-API GitHub repository.
 * Introduced a `/request-share` endpoint to request a user of an
   OCM server to share a resource.
 * Refactored the `webapp` protocol to align it to the new security
-  standard, by means of POST requests and the Code Flow.
+  standard, by means of POST requests and the Token Exchange.
 * Introduced new `<protocol>-receive` protocols in the Discovery
   endpoint, to signal the ability to receive an OCM share carrying
   that protocol.

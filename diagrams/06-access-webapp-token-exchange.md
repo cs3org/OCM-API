@@ -1,4 +1,4 @@
-# WebApp Code Flow Access
+# WebApp Token Exchange Access
 
 Informative: Receiving Server presents a shared WebApp to the user.
 Diagrams add no new normative rules; see IETF-OCM.md.
@@ -33,7 +33,7 @@ sequenceDiagram
         Note over RS,TE: sharedSecret stays<br/>server-side.
         Note over RS,TE: WebApp requirements carry<br/>must-exchange-token.
 
-        RS->>TE: Code Flow POST<br/>(sign if http-sig)<br/>code=sharedSecret
+        RS->>TE: Token Exchange POST<br/>(sign if http-sig)<br/>refresh_token=sharedSecret
         TE-->>RS: access_token (short-lived)
 
         RS->>B: Auto-submit HTML form<br/>(iframe, _blank, or _top)
@@ -49,9 +49,9 @@ sequenceDiagram
     end
 ```
 
-- WebApp shares MUST use the Code Flow; `protocol.webapp.requirements[]`
-  always includes `must-exchange-token`. See [Code
-  Flow](../IETF-OCM.md#code-flow).
+- WebApp shares MUST use the Token Exchange; `protocol.webapp.requirements[]`
+  always includes `must-exchange-token`. See [Token
+  Exchange](../IETF-OCM.md#token-exchange).
 - The Receiving Server POSTs `sharedSecret` to the sender's
   `tokenEndPoint`; signing applies when the sender
   advertises `http-sig`.

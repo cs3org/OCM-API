@@ -1347,16 +1347,18 @@ components:
           format: uri
           description: >
             Optional URL of the Token Exchange endpoint hosted by the
-            Sending Server. The URL is discovered from this field; it is not
-            a fixed path in the OCM API. The Receiving Server POSTs here to
-            obtain a short-lived bearer token in exchange for an authorization
-            code (the share's `sharedSecret`), following the authorization_code
-            grant of [RFC6749]. If the `exchange-token` capability is exposed,
-            the tokenEndPoint MUST be advertised in the discovery response.
-            The request MUST be signed with an HTTP Message Signature
-            [RFC9421] by the Receiving Server. See TokenRequest and
-            TokenResponse for the request/response contract and the Code Flow
-            section of the OCM Internet-Draft for normative procedure.
+            Sending Server. The URL is discovered from this field; it
+            is not a fixed path in the OCM API. The Receiving Server
+            POSTs here to obtain a short-lived bearer token in
+            exchange for the share's `sharedSecret`, used as a
+            refresh token, following the refresh_token grant of
+            [RFC6749]. If the `exchange-token` capability is exposed,
+            the tokenEndPoint MUST be advertised in the discovery
+            response. The request MUST be signed with an HTTP
+            Message Signature [RFC9421] by the Receiving Server. See
+            TokenRequest and TokenResponse for the request/response
+            contract and the Token Exchange section of the OCM
+            Internet-Draft for normative procedure.
 
             **HTTP Responses:**
             - 200: Token issued (application/json with TokenResponse schema)
@@ -1788,19 +1790,22 @@ components:
             sharedSecret:
               type: string
               description: >
-                A secret for accessing the remote web app. To give access to the
-                remote app, the receiver MUST first exchange this value at the
-                Sending Server's `tokenEndPoint` using the Code Flow, then perform
-                an HTTP POST request to the given URI with the resulting bearer
-                token in a form field named `access_token`, along with another form
-                field named `expired_session_redirect_uri` that represents the
-                absolute HTTPS URI where the receiving server can restart access
-                to the web app when the browser session expires. Web apps that
-                do not support session refresh MAY ignore this field.
-                The shared secret MUST
-                NOT be exposed to the browser and MUST NOT appear in any URI. In a
-                multi-protocol share, requirements that affect shared access policy
-                MUST agree across the offered protocols.
+                A secret for accessing the remote web app. To give
+                access to the remote app, the receiver MUST first
+                exchange this value at the Sending Server's
+                `tokenEndPoint` using the [RFC6749]-compliant Token
+                Exchange, then perform an HTTP POST request to the
+                given URI with the resulting bearer token in a form
+                field named `access_token`, along with another form
+                field named `expired_session_redirect_uri` that
+                represents the absolute HTTPS URI where the receiving
+                server can restart access to the web app when the
+                browser session expires. Web apps that do not support
+                session refresh MAY ignore this field. The shared
+                secret MUST NOT be exposed to the browser and MUST
+                NOT appear in any URI. In a multi-protocol share,
+                requirements that affect shared access policy MUST
+                agree across the offered protocols.
             appIconHint:
               type: string
               description: >
@@ -2469,22 +2474,24 @@ components:
       required:
         - grant_type
         - client_id
-        - code
+        - refresh_token
       properties:
         client_id:
           allOf:
             - $ref: "#/components/schemas/OCMServerAddress"
           description: OCM Server Address of the Receiving Server.
           example: receiver.org
-        code:
+        refresh_token:
           type: string
-          description: Secret received in the Share Creation
+          description: >
+            The `sharedSecret` received in the Share Creation, used
+            as an OAuth 2.0 [RFC6749] refresh token.
           example: xyz
         grant_type:
           type: string
-          description: Must be set to 'authorization_code'
-          enum: ["authorization_code"]
-          example: authorization_code
+          description: Must be set to 'refresh_token'
+          enum: ["refresh_token"]
+          example: refresh_token
         redirect_uri:
           type: string
           description: >
