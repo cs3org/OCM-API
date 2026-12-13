@@ -45,7 +45,14 @@ class TokenExchangeExample(unittest.TestCase):
     def test_content_fields_match_body(self):
         self.assertEqual(int(self.headers["Content-Length"]), len(self.body))
         digest = base64.b64encode(hashlib.sha256(self.body).digest()).decode()
-        self.assertEqual(self.headers["Content-Digest"], f"sha-256=:{digest}:")
+        computed = f"sha-256=:{digest}:"
+        draft = self.headers["Content-Digest"]
+        if computed != draft:
+            print(f"\nContent-Digest mismatch:\n"
+                  f"  draft:    {draft}\n"
+                  f"  computed: {computed}\n"
+                  f"  body:     {self.body!r}")
+        self.assertEqual(draft, computed)
 
     def test_signature_verifies_with_rfc9421_test_key(self):
         method, path, _ = self.request_line.split(" ")
@@ -65,6 +72,12 @@ class TokenExchangeExample(unittest.TestCase):
         try:
             key.verify(base64.b64decode(sig), base.encode())
         except InvalidSignature:
+            print(f"\nSignature verification failed.\n"
+                  f"Signature base (sign this with the test-key-ed25519\n"
+                  f"private key and update the draft's Signature field):\n"
+                  f"-----\n{base}\n-----\n"
+                  f"Draft Signature-Input: {label}={params}\n"
+                  f"Draft signature ({sig_label}, base64): {sig}")
             self.fail("example signature does not verify")
 
 

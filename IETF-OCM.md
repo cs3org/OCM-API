@@ -2306,13 +2306,13 @@ NOTE: '\' line wrapping per RFC 8792
 POST /ocm/token HTTP/1.1
 Host: cloud.example.org
 Content-Type: application/x-www-form-urlencoded
-Content-Digest: sha-256=:81kCnlO5UY/mZ8UgpxBWnq18GY3WhzJnDjOTvSvjbhw=:
-Content-Length: 80
+Content-Digest: sha-256=:+6fpdgptKsjTdCa2M0Rt6bf11HBNatxjn+s12xqQUWk=:
+Content-Length: 86
 Signature-Input: sig1=("@method" "@target-uri" "content-digest" \
   "content-length");created=1730815200;\
   keyid="receiver.example.org#key1";alg="ed25519";tag="ocm"
-Signature: sig1=:G4kk2VEjJ8cpydHdxgDWNl6Ms7BxSwUXt+6xyIIzZJijRPy+IpFv\
-  IE4DJO5Dc8kYV3+gxkWZMR7vNUe4Zos3Bw==:
+Signature: sig1=:qf50RIJHc4B7bXPGw9io6oii6d9/DFJT6XKks7ITcI23I3BnMbraC\
+  x6e5I4dLpPNSdbgXQJNgk30aLp5969nCQ==:
 
 grant_type=refresh_token&client_id=receiver.example.org&refresh_token=\
   my_shared_secret
