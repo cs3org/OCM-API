@@ -2368,10 +2368,14 @@ structure visible to the Receiving Server.  The token authorizes the
 Receiving Server to access the shared resource using the appropriate
 transport protocol (e.g., WebDAV).  The `expires_in` value indicates
 the token lifetime in seconds.  No new `refresh_token` is issued in the
-response.  Instead, the original `sharedSecret` remains valid and MUST
-be reused in subsequent requests to the {tokenEndPoint} to obtain new
-access tokens.  Its validity is tied to that of the associated Share:
-revoking or expiring the Share makes the `sharedSecret` invalid.
+response.  Instead, the original `sharedSecret` remains valid, as its
+validity is tied to that of the associated Share: revoking or expiring
+the Share is what makes the `sharedSecret` invalid.  Furthermore, when
+a new access token is needed for a subsequent access, the same Token
+request MUST be executed again to obtain a new access token from the
+Sending Server, irrespective if it would allow the direct use of a
+`sharedSecret` as the bearer token.
+
 
 ## Error Responses
 

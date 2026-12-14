@@ -411,19 +411,18 @@ of this document:
 * The Token Server holds its own signing keypair, and the OCM Server
 publishes the public key in its own JWK Set, advertised via the
 `jwksUri` field of its Discovery response, under an opaque `kid`.
-The `iss` and `kid` rules of this document
-(see Token Issuance by the OCM Server) are then satisfied without any
-private key leaving the Token Server, and token
-verification by Receiving Servers and Protocol Servers is unchanged.
+The `iss` and `kid` rules of this document (see Token Issuance by the
+OCM Server) are then satisfied without any private key leaving the
+Token Server, and token verification by Receiving Servers and Protocol
+Servers is unchanged.
 * The Token Server learns about Shares through a special case of the
 back channel: a share preparation request, by which the OCM Server sends
 the information needed for issuance (the parties, the `providerId` or
 the `ocm_ip` contents, the expiration) and receives in response a
-`sharedSecret` minted by the Token Server.  The OCM Server forwards that
-secret to the Receiving Server in the Share Creation, without needing to
-retain it.  The secret presented in the Token Exchange is thereby
-validated by the very server that minted it, and the secret is never
-stored outside the Token Server.
+`sharedSecret` minted by the Token Server.  The OCM Server forwards it
+to the Receiving Server in the Share Creation and need not retain it.
+The Receiving Server can present the secret to the same Token Server
+again to obtain a new access token.
 
 In such a deployment the OCM Server is reduced to pure federation logic:
 discovery, Share bookkeeping, notifications and invites, with both token
