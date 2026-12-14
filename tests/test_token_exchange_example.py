@@ -54,6 +54,20 @@ class TokenExchangeExample(unittest.TestCase):
                   f"  body:     {self.body!r}")
         self.assertEqual(draft, computed)
 
+    def test_refresh_token_form(self):
+        from urllib.parse import parse_qsl
+
+        self.assertEqual(self.request_line.split()[0], "POST")
+        self.assertEqual(self.headers["Content-Type"],
+                         "application/x-www-form-urlencoded")
+        fields = parse_qsl(self.body.decode("ascii"), keep_blank_values=True,
+                           strict_parsing=True)
+        self.assertCountEqual(fields, [
+            ("grant_type", "refresh_token"),
+            ("client_id", "receiver.example.org"),
+            ("refresh_token", "my_shared_secret"),
+        ])
+
     def test_signature_verifies_with_rfc9421_test_key(self):
         method, path, _ = self.request_line.split(" ")
         self.assertEqual(f"https://{self.headers['Host']}{path}", TARGET_URI)

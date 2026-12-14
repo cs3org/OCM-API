@@ -2219,13 +2219,14 @@ procedure is as follows:
      signed POST request to the path in the Sending Server’s
      {tokenEndPoint}, to exchange the `protocol.webdav.sharedSecret`
      token for a short-lived bearer token, and only use that bearer
-     token to access the Resource (See the
-     [Token Exchange](#token-exchange) section).  If the
-     `must-exchange-token` requirement is not present and the
-     discovery inspected at step 1 exposes the `exchange-token`
-     capability with a `tokenEndPoint`, the receiver MAY attempt
-     the token exchange as above, but it MUST fall back to the
-     following steps should the process fail.
+     token to access the Resource (see
+     [Token Exchange](#token-exchange)).  If `must-exchange-token`
+     is absent, the receiver MAY use legacy WebDAV access directly.
+     It MAY instead perform the same signed exchange if the sender
+     advertises `exchange-token` and a `tokenEndPoint`.
+     If an exchange fails, whether required or optional, the
+     receiver MUST stop that access attempt and MUST NOT retry it
+     with the `sharedSecret` as a WebDAV credential.
 3.2. If it includes `must-use-mfa`, the Receiving Server MUST ensure
      that the Receiving Party has been authenticated with MFA, or prompt
      the consumer in order to elevate their session, if applicable.
@@ -2261,11 +2262,12 @@ procedure is as follows:
    their session, if applicable.  The receiver MUST NOT place the
    `protocol.webapp.sharedSecret` in the URI and MUST NOT expose it to
    the browser.  Instead, the receiver MUST first exchange it at the
-   Sending Server's {tokenEndPoint} using the [RFC6749]-compliant
-   Token Exchange, then deliver the resulting bearer token to the web
-   app via an HTTP POST to `protocol.webapp.uri` with the token
-   carried in a form field named `access_token` along with another
-   form field named `expired_session_redirect_uri`.  The
+   Sending Server's {tokenEndPoint} as described in
+   [Token Exchange](#token-exchange).  If the exchange fails, the
+   receiver MUST stop that access attempt without submitting the
+   form.  On success, it MUST POST the resulting bearer token to
+   `protocol.webapp.uri` in a form field named `access_token` along
+   with another form field named `expired_session_redirect_uri`.  The
    `expired_session_redirect_uri` value MUST be an absolute HTTPS URI
    controlled by the Receiving Server.  The Sending WebApp MAY navigate
    the browser to this URI when the posted session expires so that the
@@ -2285,11 +2287,11 @@ SHOULD support requests to URLs such as
 
 # Token Exchange
 
-This section defines the procedure for issuing short-lived bearer
-access tokens for use by the Receiving Server when accessing a
-Resource shared through OCM.  The mechanism uses the OAuth 2.0 refresh
-token grant type, with the `sharedSecret` issued as part of the Share
-Creation serving as the refresh token [RFC6749].
+In OCM, Token Exchange uses the OAuth 2.0 refresh token grant
+defined in Section 6 of [RFC6749].  The Receiving Server uses the
+`sharedSecret` from Share Creation as the refresh token to obtain
+short-lived bearer access tokens.  The exchange takes place between
+servers without user interaction.
 
 ## Token Request
 
@@ -2320,22 +2322,26 @@ grant_type=refresh_token&client_id=receiver.example.org&refresh_token=\
 
 The `/ocm/token` path is illustrative: the request goes to the
 discovered `tokenEndPoint`, which is not a fixed path in the OCM API.
-The `refresh_token` parameter MUST contain the original `sharedSecret`
-issued by the Sending Server in the Share Creation Notification.  The
-`sharedSecret` therefore has the role of an OAuth 2.0 [RFC6749]
-refresh token and MUST be used as such when requesting access tokens.
+The Receiving Server MUST sign each Token Request as specified in
+[HTTP Message Signatures](#http-message-signatures).  It MUST set
+`client_id` to its OCM Server Address and `refresh_token` to the
+`sharedSecret` received in the Share Creation.
 
-The Sending Server MUST verify that the authenticated Receiving Server
-is the one associated with the refresh token and that the associated
-Share remains valid and authorized.  The Sending Server MUST NOT reject
-a refresh token merely because it has previously been used to obtain an
-access token. The same refresh token MAY be used repeatedly to obtain
-new access tokens.
+The Sending Server MUST verify the signature, verify that `client_id`
+identifies the signer, and validate the refresh token.  It MUST
+verify that the token was issued to that Receiving Server and that
+the Share still authorizes the requested access.  The issued access
+token MUST be limited to the authorized Resources, permissions and
+resource servers of that Share.
 
-The request MUST be signed using an HTTP Message Signature [RFC9421].
-The `client_id` identifies the Receiving Server and MUST be set to its
-OCM Server Address.  Additional parameters defined in [RFC6749] for the
-refresh token grant type MAY be included, but MUST be ignored.
+The Receiving Server MAY reuse a valid refresh token to obtain a
+new access token.  The Sending Server MUST NOT reject the refresh
+token solely because it was used before.
+
+The Sending Server MUST ignore unrecognized request parameters as
+specified in Section 3.2 of [RFC6749].  The `scope` parameter, if
+present, is subject to Section 6 of [RFC6749].  OCM defines no
+mapping from Share permissions to OAuth scope values.
 
 The example signature can be verified with the Ed25519 test key
 `test-key-ed25519` defined in Appendix B.1.4 of [RFC9421], which the
@@ -2344,9 +2350,9 @@ Receiving Server would publish in its JWK Set with a `kid` set to
 
 ## Token Response
 
-If the request is valid and the refresh token is accepted, the Sending
-Server MUST respond with HTTP 200 OK and a OAuth-compliant JSON object
-containing the issued access token:
+On success, the Sending Server MUST return HTTP 200 OK with a JSON
+response as specified in Section 5.1 of [RFC6749].  It MUST include
+`Cache-Control: no-store` and `Pragma: no-cache`.  An example follows.
 
 ~~~
 {
@@ -2432,10 +2438,11 @@ The following examples illustrate typical end-to-end outcomes:
     `must-exchange-token`, so it can require token exchange for inbound
     shares when it acts as Receiving Server.  When A later acts as
     Sending Server toward Provider B, and B does not advertise
-    `must-exchange-token`, A MAY omit `must-exchange-token`.  B may
-    then attempt token exchange against A's `tokenEndPoint` or fall
-    back to legacy access.  A therefore accepts strict inbound shares
-    while still choosing a legacy-compatible outbound share.
+    `must-exchange-token`, A MAY omit it on a WebDAV-only Share.
+    B can choose legacy access up front or request a token from A.
+    If B requests a token and the exchange fails, B stops.  A can
+    thus require exchange on inbound Shares while allowing legacy
+    access on outbound Shares.
 
 
 # IANA Considerations
