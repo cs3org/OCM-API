@@ -1628,6 +1628,10 @@ components:
             This property is now deprecated. Implementations are encouraged to
             transition to the new optional properties defined below, such that
             this field may be removed in a future version of the spec.
+            For WebDAV access using `protocol.options`, use the
+            `protocols.webdav` prefix from the sender's discovery entry
+            matching the share's `resourceType`. Stop this access attempt
+            if the prefix is missing.
         webdav:
           type: object
           properties:
@@ -1649,15 +1653,16 @@ components:
             uri:
               type: string
               description: >
-                A URI to access the remote resource. The URI MAY be relative,
-                such as a key or a UUID, in which case the prefix exposed by the
-                `/.well-known/ocm` endpoint MUST be used to access the resource, or
-                it MAY be absolute and have a different origin from the
-                discovery endpoint. Before sending credentials, the receiver
-                MUST apply local policy to the resolved URI and use HTTPS
-                except in test setups with test credentials. It MUST treat
-                redirects as failures without following them. A failure MUST
-                NOT trigger a retry with `sharedSecret` in place of a token.
+                A URI to access the remote resource. For a relative URI, use
+                the `protocols.webdav` prefix from the sender's discovery
+                entry matching the share's `resourceType`. If that prefix
+                is missing, stop the access attempt. An absolute URI may
+                have a different origin from discovery. Before sending
+                credentials, the receiver MUST apply local policy to the
+                resolved URI and use HTTPS except in test setups with test
+                credentials. It MUST treat redirects as failures without
+                following them. A failure MUST NOT trigger a retry with
+                `sharedSecret` in place of a token.
                 In all cases, for a `folder` resource, the composed URI acts
                 as the root path, such that other files located within it MUST
                 be accessible by appending their relative path to that URI.

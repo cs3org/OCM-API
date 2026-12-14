@@ -2206,11 +2206,13 @@ relative WebDAV URI, it MUST check the URI resolved as described below.
 It MUST use HTTPS except in testing setups, where it MAY use HTTP
 with test credentials.
 
-The Receiving Server MUST NOT follow a redirect of a token request
+The Receiving Server MUST NOT follow a redirect of a Token Request
 or an authenticated WebDAV request.  It MUST treat the redirect as a
-failure of that request.  If a required token exchange fails, access
-via that protocol MUST fail.  A failed WebDAV request MUST NOT cause
-the receiver to retry with the `sharedSecret` in place of a token.
+failure of that request.  If a required exchange fails, the receiver
+MUST stop that access attempt.  For optional WebDAV exchange, see
+the [Decision Table](#decision-table).  If a WebDAV request fails,
+the receiver MUST NOT retry it with the `sharedSecret` in place of
+an access token.
 
 To access the Resource, the Receiving Server MAY use multiple ways,
 depending on the body of the Share Creation and the protocol required
@@ -2220,10 +2222,19 @@ selected for access, and MUST NOT skip that requirement.  The
 procedure is as follows:
 
 1.  The receiver MUST extract the OCM Server Address from `sender`
-    field of the received share, and MUST query the
-    [Discovery](#ocm-api-discovery) endpoint at that address: let
-    `<sender-ocm-path>` be the `resourceTypes[0].protocols.webdav` value
-    to be used later, if defined.
+    and query [Discovery](#ocm-api-discovery) at that address.
+    For WebDAV, the receiver MUST determine the destination before
+    requesting a token for it and MUST check it against local policy.
+
+    * Use an absolute `protocol.webdav.uri` as supplied.
+    * For a relative URI or the deprecated `protocol.options` method
+      in step 5, find the `resourceTypes` entry whose `name` matches
+      the Share's `resourceType`.  Use its `protocols.webdav` value
+      as `<sender-ocm-path>` on the sender's host.  If the entry or
+      prefix is missing, the receiver MUST stop that WebDAV access
+      attempt.  For a relative URI, append the identifier to the
+      prefix with a single slash between them.
+
 2.  If `protocol.name` is `multi`, the receiver MUST inspect the
     `protocol.{protocolName}` properties corresponding to the protocol
     of concern, and act according to its semantics.  For the specific
@@ -2243,15 +2254,11 @@ procedure is as follows:
 3.2. If it includes `must-use-mfa`, the Receiving Server MUST ensure
      that the Receiving Party has been authenticated with MFA, or prompt
      the consumer in order to elevate their session, if applicable.
-4. The `protocol.webdav.uri` property MUST now be inspected: if it's a
-   complete URI, the receiver MUST make a HTTP PROPFIND request against
-   it to access the Remote Resource, otherwise it is to be taken as an
-   identifier `<id>`, in which case the receiver MUST make a HTTP
-   PROPFIND request to: `https://<sender-host><sender-ocm-path>/<id>`
-   in order to access to the Remote Resource.  The receiver MUST pass
-   an `Authorization: bearer` header with either the short-lived bearer
-   token obtained in step 3.1., if applicable, or the
-   `protocol.webdav.sharedSecret` value.
+4. The receiver MUST send a PROPFIND request to the WebDAV URI
+   checked in step 1.  It MUST include a bearer
+   token in the `Authorization` header.  Use the access token
+   obtained in step 3.1 or, for legacy access only, the value
+   of `protocol.webdav.sharedSecret`.
 5. Otherwise, if `protocol.name` is `webdav` the receiver SHOULD inspect
    the `protocol.options` property: if `protocol.options.sharedSecret`
    is defined, then the receiver SHOULD make a HTTP PROPFIND request to
@@ -2290,11 +2297,11 @@ procedure is as follows:
    HTML form whose `target` attribute selects the chosen
    presentation (e.g. an iframe name, `_blank`, or `_top`).
 
-In all cases, in case the Shared Resource is a folder and the Receiving
-Server accesses a Resource within that shared folder, it SHOULD append
-its relative path to that URL.  In other words, the Sending Server
-SHOULD support requests to URLs such as
-`https://<sender-host><sender-ocm-path>/path/to/resource.txt`.
+For a shared folder, the Receiving Server SHOULD append each
+child's relative path to the folder URI.  For example, if the
+WebDAV root is `https://dav.example.org/ocm/42/`, the Sending Server
+SHOULD support requests for a child such as
+`https://dav.example.org/ocm/42/path/to/resource.txt`.
 
 
 # Code Flow
@@ -2947,12 +2954,12 @@ Implementers SHOULD NOT use it and prefer short-lived tokens instead.
 
 ##  Code Flow
 
-All `{tokenEndPoint}` requests MUST be transmitted over HTTPS and
-signed using HTTP Signatures.  As with the Discovery Process,
-implementations MAY fallback to HTTP instead of HTTPS in testing
-setups.  Bearer tokens MUST be treated as
-confidential and never logged, persisted beyond their lifetime, or
-transmitted over unsecured channels.
+Every Token Request MUST be signed using HTTP Message Signatures
+and sent over HTTPS.  The testing exception in
+[Resource Access](#resource-access) applies only to transport.
+Bearer tokens MUST be treated as confidential and never logged,
+persisted beyond their lifetime, or transmitted over unsecured
+channels.
 
 ## Underlying Security Specifications
 

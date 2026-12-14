@@ -39,7 +39,10 @@ sequenceDiagram
         Note over RS,TE: sharedSecret stays<br/>server-side.
         Note over RS,TE: WebApp requirements carry<br/>must-exchange-token.
 
-        RS->>TE: Code Flow POST<br/>(sign if http-sig)<br/>code=sharedSecret
+        RS->>TE: Signed POST to tokenEndPoint
+        break Exchange failed
+            RS-->>B: Stop without submitting a form
+        end
         TE-->>RS: access_token (short-lived)
 
         RS->>B: Auto-submit HTML form<br/>(iframe, _blank, or _top)
@@ -55,12 +58,9 @@ sequenceDiagram
     end
 ```
 
-- WebApp shares MUST use the Code Flow; `protocol.webapp.requirements[]`
-  always includes `must-exchange-token`. See [Code
-  Flow](../IETF-OCM.md#code-flow).
-- The Receiving Server POSTs `sharedSecret` to the sender's
-  `tokenEndPoint`; signing applies when the sender
-  advertises `http-sig`.
+- WebApp always requires `must-exchange-token`. The Receiving Server
+  signs every [Token Request](../IETF-OCM.md#token-request).
+  If the exchange fails, the browser receives no access form.
 - The sender can delegate the endpoint to another origin. A redirect
   there ends the exchange. The browser navigation on session expiry
   is separate. See [Resource Access](../IETF-OCM.md#resource-access).
