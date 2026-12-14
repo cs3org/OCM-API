@@ -1201,8 +1201,8 @@ contain the following information about its OCM API:
   containing the public keys this OCM Server uses for HTTP Message
   Signatures.  The URL MUST use HTTPS and is discovered from this field.
   It MAY refer to a different host, not necessarily to the same OCM
-  Server; it is not a fixed path in the OCM API.  Implementations that
-  advertise the `"http-sig"` capability MUST provide this URL as well.
+  Server.  It is not a fixed path in the OCM API.  A server that
+  advertises `http-sig` or signs Token Requests MUST provide this URL.
   As with the Discovery Process, implementations MAY fallback to HTTP
   instead of HTTPS in testing setups.
   Example: `"https://cloud.example.org/ocm/jwks"`.
@@ -1229,10 +1229,14 @@ advertised in the `jwksUri` field of its
 
 ## Applicability
 
-Support for HTTP Message Signatures is negotiated through the
-`http-sig` capability in the [Discovery](#ocm-api-discovery) response.
-The following rules let deployments adopt signing incrementally while
-remaining interoperable:
+Every [Token Request](#token-request) MUST be signed by the
+Receiving Server and verified by the Sending Server, regardless of
+whether either peer advertises `http-sig`.  The Sending Server MUST
+reject an unsigned Token Request.
+
+For other requests, subject to the requirements of each operation,
+support for HTTP Message Signatures is negotiated through `http-sig`
+in the [Discovery](#ocm-api-discovery) response.
 
 * A Server that implements HTTP Message Signatures MUST use them when
   interacting with another Server that advertises the `http-sig`
@@ -1371,11 +1375,9 @@ parameter, examining the parameters of each member of the
 Verifiers MUST verify only that signature.  If more than one signature
 carries `tag="ocm"`, the entire message MUST be rejected.  A request
 that carries no signature with `tag="ocm"` is unsigned and is handled
-as described in Applicability (accepted only at the receiver's
-discretion, or rejected when the receiver advertises
-`must-use-http-sig`).  Signatures without `tag="ocm"` MAY coexist (e.g.
-proxy-attached signatures) but verifiers MUST NOT process them as part
-of OCM signature processing.
+as described in [Applicability](#applicability).  Other signatures
+(e.g. proxy-attached signatures) MAY coexist but verifiers MUST NOT
+process them as part of OCM signature processing.
 
 After successful signature verification, the verifier SHOULD confirm
 that the payload is consistent with the signer, i.e. that the
@@ -1384,10 +1386,9 @@ origin of the request.
 
 ## Signing Direction Index
 
-This subsection is informative.  HTTP Message Signatures apply only
-when the peer advertises the `http-sig` capability; a
-`must-use-http-sig` criterion makes signing mandatory for inbound
-traffic.  When signing is in play, the signer and verifier roles are:
+This subsection is informative.  Signing always applies to Token
+Requests.  For other requests, see [Applicability](#applicability)
+and the rules for the operation in question.
 
 * __Share Creation__ (`POST /shares`) - the Sending
   Server signs; the Receiving Server verifies.  See
@@ -1629,9 +1630,10 @@ servers, [OCM-IP] is the RECOMMENDED reference implementation.
     that other files located within it MUST be accessible by
     appending their relative path to that URI.
   - REQUIRED sharedSecret (string)
-    A secret to be used to access the Resource, such as
-    a bearer token.  To prevent leaking it in logs it
-    MUST NOT appear in any URI.
+    A secret used as a refresh token for Token Exchange or, when
+    permitted, as a legacy WebDAV credential.  See
+    [Resource Access](#resource-access).  It MUST NOT appear in any
+    URI.
   - OPTIONAL permissions (array of strings) -
     The permissions granted to the sharee.  If present, it MUST NOT
     be empty.  If omitted, the permissions are unspecified and access
@@ -2235,10 +2237,10 @@ procedure is as follows:
    it to access the Remote Resource, otherwise it is to be taken as an
    identifier `<id>`, in which case the receiver MUST make a HTTP
    PROPFIND request to: `https://<sender-host><sender-ocm-path>/<id>`
-   in order to access to the Remote Resource.  The receiver MUST pass
-   an `Authorization: bearer` header with either the short-lived bearer
-   token obtained in step 3.1., if applicable, or the
-   `protocol.webdav.sharedSecret` value.
+   in order to access the Remote Resource.  The receiver MUST send
+   a bearer token in the `Authorization` header.  For legacy access
+   chosen in step 3.1, the token is `protocol.webdav.sharedSecret`.
+   After Token Exchange, it is the issued access token.
 5. Otherwise, if `protocol.name` is `webdav` the receiver SHOULD inspect
    the `protocol.options` property: if `protocol.options.sharedSecret`
    is defined, then the receiver SHOULD make a HTTP PROPFIND request to
@@ -2389,31 +2391,34 @@ response with a JSON object containing an OAuth 2.0 error code
 {: type="json"}
 
 Permitted error codes are `invalid_request`, `invalid_client`,
-`invalid_grant`, `unauthorized_client` and `unsupported_grant_type`.
+`invalid_grant`, `unauthorized_client`, `unsupported_grant_type`
+and `invalid_scope` (Section 5.2 of [RFC6749]).
 
 ##  Decision Table
 
-The directional contract depends first on whether the share is strict.
-For strict shares, the Receiving Server's advertised behavior determines
-whether the Sending Server can require token exchange.  For non-strict
-shares, the Sending Server's advertised behavior determines whether
-token exchange is available in addition to legacy access.
+The following cases concern WebDAV-only Shares.  A Share that
+includes WebApp always requires Token Exchange, including for
+WebDAV if offered in the same Share (see
+[Share Creation](#share-creation)).
 
-1.  If the Sending Server includes `must-exchange-token` in
-    `protocol.webdav.requirements` and the Receiving Server exposes the
-    `exchange-token` capability, strict token exchange is required
-    before the Resource is accessed.
-2.  If the Sending Server includes `must-exchange-token` and the
-    Receiving Server does not expose the `exchange-token` capability,
-    the Sending Server SHOULD NOT include that requirement, because the
-    Receiving Server may be unable to complete the exchange.
-3.  If the Sending Server omits `must-exchange-token` and exposes the
-    `exchange-token` capability with a `tokenEndPoint`, the Receiving
-    Server MAY attempt token exchange first and MUST fall back to legacy
-    shared-secret access if that exchange fails.
-4.  If the Sending Server omits `must-exchange-token` and does not
-    expose the `exchange-token` capability, only legacy shared-secret
-    access is available.
+1.  If `protocol.webdav.requirements` includes `must-exchange-token`,
+    the Receiving Server MUST use Token Exchange.  It MUST reject the
+    Share if it cannot understand or enforce that requirement.  A
+    failed Token Request ends the current access attempt.
+2.  If the Receiving Server does not advertise `exchange-token`,
+    the Sending Server SHOULD NOT include `must-exchange-token` in
+    a WebDAV-only Share.
+3.  If `must-exchange-token` is absent and the Sending Server
+    advertises `exchange-token` and a `tokenEndPoint`, the Receiving
+    Server MAY make a signed Token Request.  It MAY instead choose
+    legacy access up front if it has never sent this `sharedSecret`
+    in a Token Request.  If the exchange fails, it MUST stop that
+    access attempt and MUST NOT fall back to legacy access.
+4.  If `must-exchange-token` is absent and the Sending Server does
+    not offer exchange, the Receiving Server MAY use legacy access
+    only if it has never sent this `sharedSecret` in a Token Request.
+    Otherwise, if it has no usable access token, it MUST stop that
+    access attempt.
 
 The following examples illustrate typical end-to-end outcomes:
 
@@ -2425,25 +2430,24 @@ The following examples illustrate typical end-to-end outcomes:
     in `protocol.webdav.requirements`.  B MUST exchange the
     `sharedSecret` at A's `tokenEndPoint` and then use only the bearer
     token to access the Resource.
-2.  Optional exchange with fallback: Provider A acts as Sending Server
-    and exposes the `exchange-token` capability with a `tokenEndPoint`.
-    Provider B does not advertise `must-exchange-token`, so A sends a
-    share without `must-exchange-token`.  When B later accesses the
-    Resource, it MAY attempt the token exchange at A's `tokenEndPoint`,
-    but if that exchange fails it MUST fall back to the legacy
-    `sharedSecret`.
+2.  Optional exchange on a WebDAV-only Share.  Provider A advertises
+    `exchange-token` and a `tokenEndPoint`.  Provider B does not
+    require exchange.  A offers WebDAV without `must-exchange-token`.
+    On first access B can choose legacy access.  If B requests a
+    token instead and receives no response, B stops that access
+    attempt.  It does not send the `sharedSecret` to WebDAV.
 3.  Legacy share to a token-exchange-capable peer: Provider A does not
     expose the `exchange-token` capability.  Provider B does expose
     `exchange-token`, so B is capable of honoring strict inbound shares
     from other peers.  Because A does not advertise a `tokenEndPoint`,
-    A can only send a legacy share and B can only use legacy
-    shared-secret access for that share.
+    A can only offer legacy access.  On first access B uses the
+    `sharedSecret` directly for WebDAV.
 4.  Asymmetric role behavior: Provider A exposes `exchange-token` and
     `must-exchange-token`, so it can require token exchange for inbound
     shares when it acts as Receiving Server.  When A later acts as
     Sending Server toward Provider B, and B does not advertise
     `must-exchange-token`, A MAY omit it on a WebDAV-only Share.
-    B can choose legacy access up front or request a token from A.
+    On first access B can choose legacy access or request a token.
     If B requests a token and the exchange fails, B stops.  A can
     thus require exchange on inbound Shares while allowing legacy
     access on outbound Shares.
@@ -3750,7 +3754,7 @@ The complete changelog is updated in the OCM-API GitHub repository.
 * Introduced a `/request-share` endpoint to request a user of an
   OCM server to share a resource.
 * Refactored the `webapp` protocol to align it to the new security
-  standard, by means of POST requests and the Token Exchange.
+  standard, by means of POST requests and the Code Flow.
 * Introduced new `<protocol>-receive` protocols in the Discovery
   endpoint, to signal the ability to receive an OCM share carrying
   that protocol.

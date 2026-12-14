@@ -38,6 +38,11 @@
       "type": "string",
       "format": "uri"
     },
+    "jwksUri": {
+      "type": "string",
+      "format": "uri",
+      "description": "URL of the server's public verification keys. Advertised by a server that offers http-sig or signs Token Requests."
+    },
     "tokenEndPoint": {
       "type": "string",
       "format": "uri",

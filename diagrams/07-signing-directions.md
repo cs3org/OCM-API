@@ -39,7 +39,7 @@ flowchart LR
     S4S --> V4S
     S5 --> V5
 
-    JWKS["Verify prep: GET<br/>/.well-known/jwks.json<br/>(when http-sig)"]
+    JWKS["Get signer keys from<br/>discovered jwksUri"]
 
     classDef disc fill:#e8f0fe,stroke:#1a73e8,color:#174ea6
     classDef gate fill:#fef7e0,stroke:#b06000,color:#7a5900
@@ -59,12 +59,11 @@ flowchart LR
 - Companion to [Signing Direction
   Index](../IETF-OCM.md#signing-direction-index) and [HTTP Message
   Signatures](../IETF-OCM.md#http-message-signatures).
-- Signing applies when the peer advertises `http-sig`;
-  `must-use-http-sig` makes verification mandatory on inbound
-  requests.
+- For requests other than Token Requests, see
+  [Applicability](../IETF-OCM.md#applicability) and the requirements
+  of the operation in question.
 - `/notifications` carries traffic in both directions; signing follows
   the notification actor, not the endpoint name.
-- The Token Exchange request is signed by the Receiving Server (token
-  client) and verified by the Sending Server.
-- Verifiers SHOULD fetch JWKS from `/.well-known/jwks.json` when
-  `http-sig` is advertised.
+- The Receiving Server signs every [Token
+  Request](../IETF-OCM.md#token-request). The Sending Server verifies
+  it using the keys at the Receiving Server's discovered `jwksUri`.

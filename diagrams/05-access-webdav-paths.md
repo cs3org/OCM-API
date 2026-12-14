@@ -1,34 +1,24 @@
 # WebDAV Resource Access Paths
 
-Informative: WebDAV access decisions on the Receiving Server.
+This example starts without a usable WebDAV access token.
 Diagrams add no new normative rules; see IETF-OCM.md.
 
 ```mermaid
 flowchart TD
-    START["Receiving Server<br/>accesses WebDAV resource"]
-    START --> INS["Inspect<br/>protocol.webdav.requirements[]"]
-    INS --> MFA{"must-use-mfa<br/>present?"}
-    MFA -- "Yes" --> MFAY["Ensure MFA session<br/>before access"]
-    MFA -- "No" --> EXW{"must-exchange-token<br/>present?"}
-    MFAY --> EXW
-    EXW -- "Yes" --> SIGN{"http-sig<br/>capability?"}
-    SIGN -- "Yes" --> POSTS["Signed POST<br/>{tokenEndPoint}"]
-    SIGN -- "No" --> POSTU["POST {tokenEndPoint}"]
-    POSTS --> BEAR["Bearer-only access:<br/>PROPFIND + Authorization"]
-    POSTU --> BEAR
-    POSTS -- "exchange fails" --> NLEG["No legacy fallback<br/>(strict share)"]
-    POSTU -- "exchange fails" --> NLEG
-    EXW -- "No" --> PEER{"sender advertises<br/>exchange-token?"}
-    PEER -- "Yes" --> ATT{"http-sig<br/>capability?"}
-    ATT -- "Yes" --> POSTS2["Signed POST<br/>{tokenEndPoint}"]
-    ATT -- "No" --> POSTU2["POST<br/>{tokenEndPoint}"]
-    POSTS2 -- "success" --> BEAR
-    POSTU2 -- "success" --> BEAR
-    POSTS2 -- "fail -> legacy" --> LEG["sharedSecret WebDAV<br/>(legacy fallback)"]
-    POSTU2 -- "fail -> legacy" --> LEG
-    PEER -- "No" --> LEG
-    BEAR --> URI["Compose WebDAV URI<br/>sender-ocm-path + id"]
-    URI --> DONE["Resource access<br/>complete"]
+    START["Read sender discovery<br/>and WebDAV requirements"]
+    START --> EXW{"Exchange required or secret<br/>already sent for exchange?"}
+    EXW -- "Yes" --> TOKEN{"Exchange available?"}
+    EXW -- "No" --> ATT{"Choose available exchange?"}
+    ATT -- "Yes" --> TOKEN
+    ATT -- "No" --> LEG["Use legacy sharedSecret"]
+    TOKEN -- "No" --> STOP["Stop this access attempt"]
+    TOKEN -- "Yes" --> POST["Signed POST to tokenEndPoint"]
+    POST -- "Success" --> BEAR["Use the issued access token"]
+    POST -- "Failure" --> STOP
+    BEAR --> MFA["Enforce must-use-mfa if present"]
+    LEG --> MFA
+    MFA --> URI["Use the absolute URI or resolve<br/>against the WebDAV prefix"]
+    URI --> PROP["PROPFIND with selected credential"]
 
     classDef disc fill:#e8f0fe,stroke:#1a73e8,color:#174ea6
     classDef gate fill:#fef7e0,stroke:#b06000,color:#7a5900
@@ -40,25 +30,21 @@ flowchart TD
     classDef sign fill:#e0f7fa,stroke:#00838f,color:#006064
     classDef verify fill:#e8eaf6,stroke:#3949ab,color:#1a237e
 
-    class START,INS,URI disc
-    class MFA,EXW,SIGN,PEER,ATT gate
-    class MFAY,POSTU,POSTU2,BEAR,DONE ok
-    class POSTS,POSTS2 sign
-    class NLEG fail
+    class START,URI disc
+    class EXW,ATT,TOKEN,MFA gate
+    class BEAR,PROP ok
+    class POST sign
+    class STOP fail
     class LEG neutral
 ```
 
-- WebDAV URI composition uses the sender's
-  `resourceTypes[0].protocols.webdav` (`<sender-ocm-path>`, from the
-  sender's discovery queried at the share `sender` FQDN) plus the
-  share's `protocol.webdav.uri` as `<id>` when it is not a complete
-  URI; PROPFIND targets `https://<sender-host><sender-ocm-path>/<id>`.
-- When `must-exchange-token` is in `requirements[]`, the receiver MUST
-  exchange via `{tokenEndPoint}` and MUST NOT fall back to
-  `sharedSecret` (strict arm; see 03-discovery-sender-consume.md).
-- When the requirement is absent but the sender advertises
-  `exchange-token`, the receiver MAY attempt exchange and MAY fall back
-  to `sharedSecret` on failure.
-- `must-use-mfa` in requirements triggers MFA enforcement before access.
-- Signed POST to `{tokenEndPoint}` applies when the sender advertises
-  `http-sig`; see [Token Exchange](../IETF-OCM.md#token-exchange).
+- For a WebDAV-only share without `must-exchange-token`, the receiver
+  may choose legacy access before exchanging the secret. Once sent
+  in a [Token Request](../IETF-OCM.md#token-request), the same secret
+  cannot be used directly for WebDAV.
+- Exchange needs the sender's `exchange-token` capability and
+  `tokenEndPoint`. Every Token Request is signed. A failed exchange
+  ends this access attempt.
+- The [Discovery](../IETF-OCM.md#ocm-api-discovery) response supplies
+  the WebDAV prefix for a relative URI. See
+  [Resource Access](../IETF-OCM.md#resource-access).

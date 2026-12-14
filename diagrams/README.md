@@ -76,7 +76,7 @@ Flowchart nodes use a fixed, CVD-safe palette:
 - **Red (fail)** - hard failures and discard outcomes.
 - **Light red (term)** - terminal states (declined, revoked, strict
   fail).
-- **Grey (neutral)** - omit paths, legacy fallback, polling.
+- **Grey (neutral)** - omit paths, legacy access, polling.
 - **Cyan (sign)** - HTTP Message Signature application.
 - **Indigo (verify)** - HTTP Message Signature verification.
 

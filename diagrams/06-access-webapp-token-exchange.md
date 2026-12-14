@@ -33,7 +33,8 @@ sequenceDiagram
         Note over RS,TE: sharedSecret stays<br/>server-side.
         Note over RS,TE: WebApp requirements carry<br/>must-exchange-token.
 
-        RS->>TE: Signed POST<br/>grant_type=refresh_token<br/>refresh_token=sharedSecret
+        Note over RS,TE: Signed POST to tokenEndPoint
+        RS->>TE: grant_type=refresh_token<br/>client_id=receiver.example.org<br/>refresh_token=sharedSecret
         break Exchange failed
             RS-->>B: Stop without submitting a form
         end
