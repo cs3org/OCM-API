@@ -1337,8 +1337,8 @@ components:
             Optional URL of a JWK Set document [RFC7517] containing the
             public keys this OCM Server uses for HTTP Message Signatures
             [RFC9421]. The URL is discovered from this field; it is not a
-            fixed path in the OCM API. If the `http-sig` capability is
-            exposed, the jwksUri MUST be advertised in the discovery
+            fixed path in the OCM API. If the server advertises `http-sig`
+            or signs Token Requests, `jwksUri` MUST be in its discovery
             response and MUST use https, though implementations MAY fall
             back to HTTP in testing setups.
           example: https://cloud.example.org/ocm/jwks
@@ -1354,18 +1354,20 @@ components:
             refresh token, following the refresh_token grant of
             [RFC6749]. If the `exchange-token` capability is exposed,
             the tokenEndPoint MUST be advertised in the discovery
-            response. The request MUST be signed with an HTTP
-            Message Signature [RFC9421] by the Receiving Server. See
-            TokenRequest and TokenResponse for the request/response
-            contract and the Token Exchange section of the OCM
-            Internet-Draft for normative procedure.
+            response. The Receiving Server MUST sign every Token Request
+            [RFC9421] and publish its public verification keys at its
+            discovered `jwksUri`. The Sending Server MUST verify the
+            signature using the keys for the receiver identified by `client_id`.
+            See TokenRequest, TokenResponse and Token Exchange in the OCM
+            Internet-Draft.
 
             **HTTP Responses:**
-            - 200: Token issued (application/json with TokenResponse schema)
+            - 200: Token issued (application/json with TokenResponse schema).
+              Include `Cache-Control: no-store` and `Pragma: no-cache`.
             - 400: Token denied (application/json OAuth error object with
               `{ "error": "<code>" }` where code is one of invalid_request,
-              invalid_client, invalid_grant, unauthorized_client, or
-              unsupported_grant_type)
+              invalid_client, invalid_grant, unauthorized_client,
+              unsupported_grant_type, or invalid_scope)
           example: https://cloud.example.org/ocm/token
         directoryEndPoint:
           type: string
@@ -1656,8 +1658,10 @@ components:
             sharedSecret:
               type: string
               description: >
-                A secret to be used to access the resource, such as a bearer token.
-                To prevent leaking it in logs it MUST NOT appear in any URI.
+                Use as a refresh token for Token Exchange or, if permitted,
+                as a legacy WebDAV credential. Once sent in a Token Request,
+                the value MUST NOT be used as a WebDAV credential, even
+                if the exchange fails. It MUST NOT appear in any URI.
             permissions:
               type: array
               minItems: 1
@@ -1793,9 +1797,10 @@ components:
                 A secret for accessing the remote web app. To give
                 access to the remote app, the receiver MUST first
                 exchange this value at the Sending Server's
-                `tokenEndPoint` using the [RFC6749]-compliant Token
-                Exchange, then perform an HTTP POST request to the
-                given URI with the resulting bearer token in a form
+                `tokenEndPoint` using the [RFC6749] refresh token grant.
+                If the exchange fails, the receiver MUST stop that access
+                attempt without submitting the form. On success, it MUST
+                POST the resulting bearer token to the given URI in a form
                 field named `access_token`, along with another form
                 field named `expired_session_redirect_uri` that
                 represents the absolute HTTPS URI where the receiving
@@ -2492,11 +2497,12 @@ components:
           description: Must be set to 'refresh_token'
           enum: ["refresh_token"]
           example: refresh_token
-        redirect_uri:
+        scope:
           type: string
           description: >
-            Optional parameter that MUST be ignored by the server.
-          example: https://receiver.org/ocm/callback
+            Optional space-delimited scope as defined in Sections 3.3 and
+            6 of [RFC6749]. It MUST NOT exceed the scope originally granted.
+            OCM defines no mapping from share permissions to OAuth scopes.
     TokenResponse:
       type: object
       required:
@@ -2515,8 +2521,14 @@ components:
           example: Bearer
         expires_in:
           type: integer
-          description: Number of seconds before this access_token will need to be refreshed.
+          description: Lifetime of the access token in seconds.
           example: 300
+        scope:
+          type: string
+          description: >
+            Space-delimited scope of the issued access token. REQUIRED if
+            it differs from the requested scope, OPTIONAL if identical
+            (Section 5.1 of [RFC6749]).
 
     MLSNotificationEnvelope:
       allOf:

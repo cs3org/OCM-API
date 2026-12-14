@@ -387,16 +387,14 @@ itself MAY however be delegated as well; see the note below.
 function: it is the party that ultimately accepts access tokens in
 exchange for Resource access.
 
-Shares whose protocols are served by a Protocol Server MUST use the Code
-Flow of [OCM] unless the Share uses Introspected Integration: the OCM
-Server MUST include `must-exchange-token` in the requirements of every
-protocol entry that a Protocol Server serves in Provisioned or
-Self-Contained Integration.  A Protocol Server cannot validate a legacy
-`sharedSecret` on its own.  Introspected Integration allows the Protocol
-Server to receive that credential on the front channel and validate it
-through a per-request callback to the OCM Server.  After successful
-introspection, the Protocol Server may also use the credential as
-described in Security Considerations.
+For bearer access, the OCM Server MUST require the Token Exchange
+of [OCM] by including `must-exchange-token` in each protocol entry
+served by a Protocol Server, with one exception.  Where [OCM]
+permits legacy WebDAV access, a Protocol Server using Introspected
+Integration can validate the legacy credential through a callback
+to the OCM Server.  This exception also applies when Provisioned
+Integration handles the lifecycle of that Share and introspection
+handles credential validation.  See Secret Handling.
 
 ### Note: Delegating the Token Endpoint
 
@@ -964,9 +962,9 @@ the token in the `Authorization: Bearer` header of its WebDAV requests
 to the advertised `webdav` endpoint.
 * `webapp` - the Receiving Server delivers the token to the Receiving
 Party's user agent, which presents it to the advertised `webapp`
-endpoint via a form POST (`access_token` field), keeping the token out
-of URLs.  The Protocol Server typically responds by establishing a
-session (e.g. a cookie scoped to the application) and serving the
+endpoint via a form POST with `access_token` and
+`expired_session_redirect_uri`, keeping the token out of URLs.  The
+Protocol Server typically establishes a session and serves the
 application.
 * `ssh` - SSH access is authenticated with the recipient's public key
 per [OCM] rather than with a bearer token.  An SSH/SFTP Protocol Server
@@ -1135,15 +1133,17 @@ therefore has different secret-handling requirements:
 * The Integration API strips every `sharedSecret` from the provisioning
 payload, and the `ocm_ip` claim does not contain one.  A Protocol Server
 therefore receives no `sharedSecret` through either of those mechanisms.
-* In Introspected Integration, the Receiving Server may present a legacy
-`sharedSecret` on the front channel.  The Protocol Server MUST
-successfully introspect the credential before relying on it.
-* After successful introspection, the Protocol Server MAY use the
-presented `sharedSecret` to access another protocol entry of the same
-Share when this is necessary to serve the requested protocol.  For
-example, a web application Protocol Server may use it to access a WebDAV
-entry in the same multi-protocol Share, whether that entry is served by
-another Protocol Server or by the OCM Server.
+* In Introspected Integration, the Receiving Server may present a
+legacy `sharedSecret` only where [OCM] permits direct use of that
+credential.  The Protocol Server MUST successfully introspect it
+before relying on it.
+* After successful introspection, the Protocol Server MAY use that
+legacy credential for another protocol entry of the same Share only
+where [OCM] permits direct use of the credential for that entry and
+this is necessary to serve the requested protocol.  Introspection
+does not override `must-exchange-token`.  In particular, a Share
+that includes WebApp requires Token Exchange for WebApp and for
+WebDAV offered in the same Share.
 * Such use MUST remain within the Resource, protocols, permissions, and
 parties identified by the successful introspection response.  The
 credential MUST NOT be used for another Share or retained beyond the
@@ -1179,9 +1179,8 @@ a verifiable access token or a credential validated through Token
 Introspection, except for the SSH public-key mechanism of [OCM].
 
 Successful introspection authorizes the Protocol Server to rely on the
-credential until the `exp` horizon of the introspection response.  This
-includes using the credential for another protocol entry of the same
-Share as described under Secret Handling.
+credential until the `exp` horizon of the introspection response,
+subject to the restrictions under Secret Handling.
 
 Introspected Integration therefore reintroduces, deliberately and only
 for compatibility, the per-request coupling to the OCM Server that the
@@ -1487,15 +1486,18 @@ and the Claims Set:
 
 ## Front-Channel Access
 
-Bob's user agent form-POSTs the token to the advertised `webapp`
-endpoint:
+Bob's user agent submits the form to the advertised `webapp` endpoint.
+The example abbreviates the access token.
 
 ~~~
+NOTE: '\' line wrapping per RFC 8792
+
 POST /services/ocm/open HTTP/1.1
 Host: hub.example.org
 Content-Type: application/x-www-form-urlencoded
 
-access_token=eyJ0eXAiOiJhdCtqd3QiLCJhbGciOiJFZERTQSIs...
+access_token=eyJ0eXAiOiJhdCtqd3QiLCJhbGciOiJFZERTQSIs...&\
+  expired_session_redirect_uri=https%3A%2F%2Freceiver.example.org%2Fapp
 ~~~
 {: type="http"}
 
@@ -1570,10 +1572,10 @@ When the Receiving Server performs the Token Exchange at
 ~~~
 {: #ip-self-contained-token-claims-example}
 
-Note the short lifetime (300 seconds): the Receiving Server re-exchanges
-the `sharedSecret` at the `tokenEndPoint` for a fresh token before each
-expiry, per [OCM], and unsharing takes effect within at most that
-lifetime.
+The access token is valid for 300 seconds.  When it needs another
+access token, the Receiving Server sends a new signed Token Request
+to the `tokenEndPoint`, per [OCM].  Unsharing takes effect within
+at most that lifetime.
 
 The Receiving Server accesses the Resource directly:
 
