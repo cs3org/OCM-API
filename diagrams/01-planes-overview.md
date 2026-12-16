@@ -27,7 +27,7 @@ flowchart TD
     DOC --> ET
     CAP -. "advertised once<br/>read by peer" .-> PEER
     CRI -. "advertised once<br/>read by peer" .-> PEER
-    ET -. "Sending: hosts<br/>tokenEndPoint" .-> PEER
+    ET -. "Sending: advertises<br/>tokenEndPoint" .-> PEER
     ET -. "Receiving: honors<br/>strict inbound shares" .-> PEER
 
     PEER --> BIND
@@ -56,15 +56,15 @@ flowchart TD
     class ENF gate
 ```
 
-- Capabilities and criteria live in the receiver's discovery document;
-  requirements and protocol shape live in each Share Creation
-  Notification. See
-  [OCM API Discovery](../IETF-OCM.md#ocm-api-discovery) and
-  [Share Creation
-  Notification](../IETF-OCM.md#share-creation-notification).
-- `exchange-token` and `tokenEndPoint` describe a dual-role capability:
-  the Sending Server hosts `tokenEndPoint`; the Receiving Server honors
-  inbound strict shares.
+- Each server publishes its capabilities and criteria in
+  [Discovery](../IETF-OCM.md#ocm-api-discovery). The sender supplies
+  the protocols and requirements in
+  [Share Creation](../IETF-OCM.md#share-creation).
+- With `exchange-token`, the Sending Server advertises `tokenEndPoint`
+  and the Receiving Server can honor shares that require exchange.
+  The token endpoint and the WebDAV URI can have different origins
+  from discovery. Delegation leaves the Sending Server's identity
+  unchanged. See [Resource Access](../IETF-OCM.md#resource-access).
 - Only `must-exchange-token` binds from receiver `criteria[]` to sender
   `requirements[]`; other criteria gate admission directly.
 - Enforcement of requirements and protocol fields happens at resource

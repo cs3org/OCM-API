@@ -46,7 +46,7 @@
     "tokenEndPoint": {
       "type": "string",
       "format": "uri",
-      "description": "URL of the token endpoint hosted by the Sending Server."
+      "description": "Absolute URL of the token endpoint designated by the Sending Server. Its origin MAY differ from that of the discovery endpoint. HTTPS is required except in test setups with test credentials."
     }
   },
   "required": [
