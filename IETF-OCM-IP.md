@@ -539,6 +539,9 @@ covered components, content-digest matching and `created` freshness.
 Server identity MUST NOT be inferred from a label or key identifier.
 Reject the request with HTTP status 401 on any verification failure.
 
+Both 401 responses, and any 401 response to a Token Introspection
+request, MUST include the authentication challenge defined in [OCM].
+
 Note that, unlike the Share Creation of [OCM], where the verification
 key is discovered from the `sender` field of an arbitrary remote server,
 the allowlist check in step 2 happens before any key fetching: a
