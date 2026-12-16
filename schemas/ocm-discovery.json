@@ -83,6 +83,7 @@
           "type": "object",
           "required": ["uri"],
           "properties": {
+            "granular-permissions": { "type": "boolean" },
             "uri": { "type": "string", "enum": ["absolute", "relative"] }
           },
           "additionalProperties": false
@@ -95,6 +96,7 @@
           "type": "object",
           "required": ["targets"],
           "properties": {
+            "granular-permissions": { "type": "boolean" },
             "targets": {
               "type": "array",
               "minItems": 1,

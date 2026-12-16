@@ -173,6 +173,21 @@ class ShareSchemaTests(unittest.TestCase):
             with self.subTest(schema="StandaloneDiscovery", dialect=dialect.__name__, name=name):
                 self.assertEqual(validator.is_valid(value), expected)
 
+        for protocol, required in (("webdav-receive", {"uri": "absolute"}),
+                                   ("webapp-receive", {"targets": ["blank"]})):
+            for entry, expected in (
+                    (required, True),
+                    ({**required, "granular-permissions": True}, True),
+                    ({**required, "granular-permissions": False}, True),
+                    ({**required, "granular-permissions": "true"}, False),
+                    ({"granular-permissions": True}, False)):
+                value = deepcopy(discovery)
+                value["resourceTypes"][0]["protocols"][protocol] = entry
+                with self.subTest(schema="Discovery", protocol=protocol, entry=entry):
+                    self.check("Discovery", value, expected)
+                with self.subTest(schema="StandaloneDiscovery", protocol=protocol, entry=entry):
+                    self.assertEqual(validator.is_valid(value), expected)
+
     def test_granular_protocol_permissions(self):
         for protocol in ("webdav", "webapp"):
             entry = deepcopy(self.protocols["multipleProtocols"][protocol])

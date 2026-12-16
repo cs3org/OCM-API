@@ -1075,16 +1075,33 @@ contain the following information about its OCM API:
   - protocols (object) - The supported protocols for accessing Shared
     Resources of this type.  Implementations that offer `file`
     Resources MUST support at least `webdav`, any other combination
-    of Resources and protocols is optional.  Example:
+    of Resources and protocols is optional.  The following
+    `resourceTypes` array advertises granular permissions only for
+    files shared over WebDAV.
 
     ~~~
-            {
+        [
+          {
+            "name": "file",
+            "shareTypes": ["user"],
+            "protocols": {
               "webdav": "/remote/dav/ocm/",
-              "webdav-receive": { "uri": "absolute" },
+              "webdav-receive": { "uri": "absolute",
+                                  "granular-permissions": true },
               "webapp": {},
               "webapp-receive": { "targets": ["blank", "iframe"] },
               "talk": "/apps/spreed/api/"
             }
+          },
+          {
+            "name": "folder",
+            "shareTypes": ["user"],
+            "protocols": {
+              "webdav": "/remote/dav/ocm/",
+              "webdav-receive": { "uri": "absolute" }
+            }
+          }
+        ]
     ~~~
     {: type="json"}
 
@@ -1094,6 +1111,23 @@ contain the following information about its OCM API:
     Server, while a property suffixed with `-receive` (e.g.
     `webdav-receive`, `webapp-receive`, `ssh-receive`) advertises
     support for acting as a Receiving Server.
+
+    The `webdav-receive` and `webapp-receive` objects MAY each
+    include a boolean `granular-permissions` property.  It applies
+    only to that protocol and Resource type.
+
+    A value of `true` means that the Receiving Server grants
+    `create`, `update`, and `delete` separately where applicable.
+    It MUST NOT grant more permissions than the Sending Server
+    specified.  For a file, `["read", "update"]` allows overwriting
+    the file without granting `delete`.  For a folder, `create` allows
+    adding a new child and `update` allows changing an existing one.
+
+    If the property is absent or `false`, the Sending Server has no
+    such assurance.  It SHOULD then offer only read or full write
+    access and SHOULD NOT send a partial set of the applicable
+    `create`, `update`, and `delete` permissions.  In all cases, the
+    Sending Server MUST NOT replace a partial set with `write`.
 
     Fields:
     - webdav (string) - The top-level WebDAV [RFC4918] path at this
@@ -1651,6 +1685,8 @@ servers, [OCM-IP] is the RECOMMENDED reference implementation.
     - `share` allows re-share rights on the Resource.
     A Receiving Server that only supports `write` SHOULD grant it
     when any of `create`, `update`, or `delete` is present.
+    This applies only if `granular-permissions` is absent or `false`
+    in `webdav-receive` for this Resource type.
   - OPTIONAL requirements (array of strings) -
     The requirements that the sharee MUST fulfill to
     access the Resource.  If present, it MUST NOT be empty.  A subset
@@ -1956,8 +1992,8 @@ Further, the `notification` object MUST include the following fields:
     to the sharee, in case they have changed in the context of a
     `SHARE_CHANGE_PERMISSION` notification.  The allowed values match
     the `permissions` values specified in the `webdav` and `webapp`
-    protocols of a
-    [Share Creation](#share-creation).
+    protocols of a [Share Creation](#share-creation).  The rules for
+    `granular-permissions` in [Discovery](#ocm-api-discovery) apply.
 
 `SHARE_UNSHARED` and `SHARE_CHANGE_PERMISSION` MUST identify the
 individual Share by `providerId` and carry its `resourceType`, including
@@ -3678,6 +3714,8 @@ The complete changelog is updated in the OCM-API GitHub repository.
 * Split the `write` permission of the `webdav` and `webapp` protocols
   into the finer-grained `create`, `update`, and `delete` permissions,
   keeping `write` as their union for backwards compatibility.
+* Added `granular-permissions` to `webdav-receive` and `webapp-receive`
+  in Discovery to advertise support for each Resource type.
 * Improved and clarified the processing of Notifications. 
 * Renamed the "Share Creation Notification" action to "Share Creation",
   to differentiate it from all other Notifications.
