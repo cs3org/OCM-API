@@ -46,23 +46,19 @@ access, or running an interactive web application, can be handed off to
 one or more Protocol Servers running elsewhere, possibly operated with
 different software and on different infrastructure.
 
-OCM-IP defines three integration modes: a provisioned mode, in which the
-OCM Server pushes Share information to the Protocol Server over a signed
-back channel; a self-contained mode, in which the Share information is
-embedded in the signed access token itself, so that the Protocol Server
-needs no per-share state and no inbound API at all; and an introspected
-mode, in which the Protocol Server validates presented credentials
-through a token introspection endpoint, restoring compatibility with
-Receiving Servers that do not support token exchange.
+For Shares, OCM-IP defines three integration modes: a provisioned mode,
+in which the OCM Server pushes Share information to the Protocol Server
+over a signed back channel; a self-contained mode, in which the Share
+information is embedded in the signed access token itself; and an
+introspected mode, in which the Protocol Server validates presented
+credentials through a token introspection endpoint.
 
-OCM-IP is a protocol between the Sending OCM Server and its Protocol
-Servers only.  The Receiving Server is not involved in, and does not
-need to be aware of, this protocol: everything it observes is
-indistinguishable from the Sending Server serving the access protocols
-itself.  For this reason, an OCM Sending Server MAY adopt a
-different strategy to interoperate with Protocol Servers, including
-e.g. establishing trust via shared keys, without compromising
-compliance with the OCM protocol.
+OCM-IP also defines an independent flow for connecting external storage
+to a user's account on an OCM Server.  After the user signs in, the OCM
+Server can request storage for one or more protocols in a single call.
+This document defines profiles for S3, SSH and WebDAV.
+
+Both forms of integration are transparent to remote OCM Servers.
 
 --- middle
 
@@ -134,6 +130,12 @@ instead of performing the token exchange.
 In all modes, normative rules define how the Protocol Server authorizes
 front-channel Resource access using the OCM credentials.
 
+An OCM Server can also act as a client of an external storage service.
+For example, a user can connect an S3 bucket to their account and later
+share a folder from that bucket over WebDAV.  Storage Integration
+provisions the local mount.  The choice of storage protocol is
+independent of the access protocols offered in any subsequent Share.
+
 This document is intended to be useful to anyone who wants to write a
 reusable server component for use with OCM, such that one implementation
 of, say, a notebook platform integration can be used unchanged behind
@@ -150,7 +152,8 @@ shown here.
 This document reuses the following terms as defined in [OCM]:
 _Resource_, _Share_, _Share Creation_, _Sending Server_, _Receiving
 Server_, _Sending Party_, _Receiving Party_, _OCM Address_, _OCM
-Server_, and _Code Flow_.
+Server_, _OCM Server Address_, _OCM Server Administrator_, and
+_Code Flow_.
 
 In addition, we define:
 
@@ -371,7 +374,8 @@ only the credential validation, not the lifecycle handling.
 
 ## Relationship to Open Cloud Mesh
 
-OCM-IP is layered strictly behind the Sending Server role of [OCM]:
+When delegating access to Shares, OCM-IP is layered behind the Sending
+Server role of [OCM]:
 
 * The OCM Server remains the Discoverable Server.  Protocol Servers MUST
 NOT be required to expose `/.well-known/ocm`.
@@ -432,9 +436,9 @@ the `sharedSecret`.
 
 ## The Transparency Requirement
 
-OCM-IP is purely a protocol between the Sending Server and the Protocol
-Server.  The Receiving Server MUST NOT be required to implement, or even
-be aware of, OCM-IP.
+A remote OCM Server MUST NOT be required to implement, or even be aware
+of, OCM-IP.  An OCM Server MAY use other local integration mechanisms
+without affecting compliance with [OCM].
 
 Concretely, everything observable by the Receiving Server and the
 Receiving Party MUST be indistinguishable from a deployment in which the
@@ -1050,6 +1054,302 @@ Server allocates per-share resources, it still needs the Share
 Revocation Request of Provisioned Integration to release them, which is
 one reason the two modes compose.
 
+# Storage Integration
+
+Storage Integration lets an OCM Server mount external storage for a
+local user.  The storage service exposes a __Storage API__ that returns
+connection details for the storage the user is authorized to access.
+The OCM Server then accesses each mount directly using its storage
+protocol.  The Storage API is independent of the Integration API for
+Shares.  No Share, Pairing or OCM API Discovery is required.
+
+## Connecting Storage
+
+For each storage service, the OCM Server Administrator configures the
+HTTPS URL of the Storage API, its audience identifier, the OpenID
+Provider and the protocols available to local users.
+
+1. The user selects a storage service on the OCM Server, for example
+   by pressing a "Connect storage" button.  The OCM Server selects
+   one or more protocols to request for that service.
+2. The user signs in with OpenID Connect [OIDC].  The OCM Server MUST
+   bind the login to the initiating user's session, service and set of
+   protocols, and validate the ID Token before using the access token.
+3. The OCM Server uses the access token to authenticate a Storage
+   Request.  The Storage API authorizes each protocol independently
+   and returns the available mount configurations.
+4. The user selects which storage to mount.  The OCM Server MUST bind
+   the selection and the resulting mounts to the initiating local user.
+
+The OCM Server and the OpenID Provider agree on the flow and client
+authentication method at registration.  The Authorization Code Flow
+with PKCE [RFC7636] using `S256` is RECOMMENDED.  An OCM Server
+registered as a confidential client can authenticate at the token
+endpoint with its `client_id` and `client_secret`, with or without
+PKCE.  If it uses the OIDC Authorization Code Flow without PKCE, it
+MUST send a fresh, session-bound `nonce` and verify it in the ID Token
+[RFC9700].
+
+The provisioning `access_token` MUST be a short-lived bearer JWT
+[RFC9068] whose `aud` includes the Storage API's audience identifier.
+The OCM Server can request this audience using the `resource`
+parameter [RFC8707] where supported.  It MUST NOT send an ID Token,
+refresh token, client secret or Share credential to the Storage API.
+
+## Storage Request
+
+The OCM Server MUST send an HTTPS POST to the configured Storage API
+URL using the `Bearer` scheme in the `Authorization` header [RFC6750].
+The `Content-Type` MUST be `application/json`.  The body MUST be a JSON
+object with a non-empty `protocols` array.  Each entry is an object
+with a REQUIRED `name` string identifying a profile in the "OCM Storage
+Integration Protocols" registry.  The profile defines any additional
+fields in that entry.  Names are case-sensitive and MUST be unique
+within the request.  Array order does not indicate preference.
+
+A request for S3 alone has the following body:
+
+~~~ json
+{"protocols": [{"name": "s3"}]}
+~~~
+{: #ip-storage-s3-request-example}
+
+The following request asks for both S3 and SSH access.  The path is
+illustrative and the access token and public key are abbreviated.
+
+~~~ http
+POST /storage HTTP/1.1
+Host: api.example.org
+Authorization: Bearer eyJ0eXAiOiJhdCtqd3QiLCJhbGciOiJSUzI1NiJ9...
+Content-Type: application/json
+Content-Length: 85
+
+{
+  "protocols": [
+    {"name": "s3"},
+    {"name": "ssh", "public_key": "..."}
+  ]
+}
+~~~
+{: #ip-storage-request-example}
+
+Before provisioning access, the Storage API MUST validate the token
+according to Section 4 of [RFC9068], including its type, signature,
+trusted issuer, audience and expiration.  It MUST identify the user
+by the verified `iss` and `sub` claims, never by a user identifier in
+the request body.  For each protocol, it MUST check that the grant
+permits the client identified by `client_id` to provision that protocol
+for the user and return only storage covered by that authorization.
+
+## Storage Response
+
+On success the Storage API MUST return HTTP 200 with an
+`application/json` object and `Cache-Control: no-store`.  The
+`protocols` array MUST contain one entry for each requested protocol
+with at least one mount available to the user.  Each entry MUST
+contain the requested `name` and the profile's non-empty array of
+mount configurations.  The Storage API MUST omit unsupported protocols
+and those for which the user has no authorized mounts.
+
+If none of the requested protocols can be served, the Storage API MUST
+return HTTP 200 with the following body:
+
+~~~ json
+{"protocols": []}
+~~~
+{: #ip-storage-empty-response-example}
+
+For the S3 and SSH request above, a service that can offer only an S3
+bucket responds as follows:
+
+~~~ http
+HTTP/1.1 200 OK
+Content-Type: application/json
+Cache-Control: no-store
+Content-Length: 459
+
+{
+  "protocols": [
+    {
+      "name": "s3",
+      "buckets": [
+        {
+          "id": "b-42",
+          "mount_name": "Research",
+          "description": "Project observations",
+          "bucket": "observations-2026",
+          "endpoint": "https://s3.example.org",
+          "region": "eu-west-1",
+          "access_key": "example-access-key",
+          "secret_key": "example-secret-key",
+          "use_path_style": true
+        }
+      ]
+    }
+  ]
+}
+~~~
+{: #ip-storage-response-example}
+
+Each mount configuration is an object with the following fields in
+addition to those defined by the profile.  Unless otherwise specified,
+all fields are REQUIRED non-empty strings.
+
+* `id` - opaque, stable identifier of the storage within the service
+  and protocol.  It MUST be unique in the mount array and MUST NOT
+  change when credentials are rotated.
+* `mount_name` - suggested local folder name, a single path component.
+* `description` - human-readable description, which MAY be empty.
+
+The OCM Server MUST match entries by `name`, not by position, and
+reject entries with absent, duplicate or unrequested names.  It MUST
+validate each entry against its profile before use and ignore unknown
+response fields.
+It MUST NOT overwrite an existing folder on the basis of `mount_name`.
+For each local user, the service, protocol and `id` together identify
+an existing mount when the user reconnects.
+
+## Errors
+
+The Storage API MUST reject a missing or invalid access token with
+HTTP 401 and a `WWW-Authenticate: Bearer` challenge per [RFC6750].
+It MUST return HTTP 403 if the grant does not permit use of the Storage
+API itself.
+
+The Storage API MUST reject a malformed request with HTTP 400 before
+provisioning any storage.  This includes a missing or empty `protocols`
+array, missing or duplicate protocol names and invalid parameters for
+a supported profile.  An unsupported protocol name is not an error.
+
+If a server failure prevents the Storage API from processing the
+request, it MUST return a 5xx status rather than an empty result.
+
+## Storage Profiles
+
+### S3
+
+The `s3` request entry has no additional fields.  Each entry in the
+`buckets` array provides access to one S3 bucket:
+
+* `bucket` - bucket name.
+* `endpoint` - HTTPS service origin, including the port if non-default,
+  without the bucket name.
+* `region` - region used for AWS Signature Version 4 [SigV4].
+* `access_key` and `secret_key` - persistent access key ID and secret
+  access key used to sign requests.
+* `use_path_style` (boolean) - if true, address the bucket as the first
+  path component; if false, prepend the bucket name and a dot to the
+  endpoint's host name.
+
+### SSH
+
+The `ssh` request entry MUST include `public_key`, the OCM Server's
+public key for this user and service.  The Storage API MUST authorize
+that key for SFTP access to the returned directories.  Each entry in
+the `directories` array contains:
+
+* `host` - SSH host name.
+* `port` (integer, 1 to 65535) - TCP port.
+* `username` - login name for public-key authentication.
+* `path` - absolute path of the directory in the SFTP session.
+* `host_key` - server public key the OCM Server MUST verify when
+  establishing the SSH connection.
+
+Both `public_key` and `host_key` consist of the SSH key algorithm name,
+a single space and the base64 encoding [RFC4648] of the public key blob
+defined in Section 6.6 of [RFC4253].  The algorithm names inside and
+outside the blob MUST match.  The private key MUST remain on the OCM
+Server.
+
+### WebDAV
+
+The `webdav` [RFC4918] request entry MAY include `auth_methods`,
+a non-empty array of distinct, case-sensitive method names in order
+of preference, most preferred first.  Omitting `auth_methods` is
+equivalent to offering only `bearer`.
+
+~~~ json
+{
+  "protocols": [
+    {"name": "webdav", "auth_methods": ["ocm", "bearer", "basic"]}
+  ]
+}
+~~~
+{: #ip-storage-webdav-request-example}
+
+For each authorized collection, the Storage API MUST select the first
+offered method it supports and permits for that collection.  It MUST
+skip unknown methods and omit collections for which no method matches.
+
+Each entry in the `collections` array MUST contain the collection's
+absolute HTTPS `url` and an `auth` object.  This object MUST contain
+the selected `method` and credentials for that method only:
+
+* `basic`: `username` and `password` for HTTP Basic authentication
+  [RFC7617] over HTTPS.
+* `bearer`: `access_token` for the collection [RFC6750], optionally
+  with `expires_in` (positive integer, lifetime in seconds).  The
+  service MAY also supply `refresh_token` and `tokenEndPoint` together
+  for OAuth renewal.
+* `ocm`: `sharedSecret` and `tokenEndPoint` for the Code Flow of [OCM].
+
+Additional specifications can define new method names and their
+`auth` fields.  The OCM Server MUST reject an unoffered method and
+MUST NOT switch methods on authentication or renewal failure.
+
+For example, the following response selects `ocm`:
+
+~~~ json
+{
+  "protocols": [
+    {
+      "name": "webdav",
+      "collections": [
+        {
+          "id": "c-42",
+          "mount_name": "Research",
+          "description": "Project observations",
+          "url": "https://dav.example.org/observations/",
+          "auth": {
+            "method": "ocm",
+            "sharedSecret": "example-mount-secret",
+            "tokenEndPoint": "https://api.example.org/ocm/token"
+          }
+        }
+      ]
+    }
+  ]
+}
+~~~
+{: #ip-storage-webdav-code-flow-example}
+
+#### WebDAV Token Renewal
+
+For `ocm` and `bearer`, the OCM Server MUST present only the WebDAV
+access token to the collection.  It MUST send a `sharedSecret` or
+`refresh_token` only to the corresponding `tokenEndPoint`, which MUST
+be an absolute HTTPS URL.
+
+For `ocm`, the storage service associates the registered OIDC client
+with the OCM Server Address and verification keys of the local server.
+It MUST bind the `sharedSecret` to that server, user and collection.
+The OCM Server MUST send a signed Token Request as in the Code Flow
+of [OCM], with `grant_type=authorization_code`, its OCM Server Address
+as `client_id` and the `sharedSecret` as `code`.  The token endpoint
+MUST verify the signature against the bound server's keys and check
+that the grant is still valid on every exchange.
+
+The OCM Server retains the same `sharedSecret` and repeats the signed
+exchange to obtain a new `access_token` before the current one expires.
+The secret serves the purpose of a refresh token, but the OCM Code
+Flow issues no separate `refresh_token`.
+
+For `bearer` with OAuth renewal, the `refresh_token` MUST be issued to
+the OCM Server as the registered client for that endpoint.  The OCM
+Server uses `grant_type=refresh_token` as specified in Section 6 of
+[RFC6749].  If the response includes a new refresh token, the OCM
+Server MUST replace the previous one.
+
 # Security Considerations
 
 ## Threat Model
@@ -1123,6 +1423,26 @@ Introspected Integration depends on availability of the introspection
 endpoint and permits revocation only after cached positive responses
 expire.  No mode prevents a required OCM Server or Protocol Server from
 selectively or completely denying service.
+
+## Storage Credentials
+
+The OCM Server trusts the Storage API to supply storage endpoints and
+credentials.  It MUST validate endpoints against local policy before
+connecting, authenticate each endpoint and send credentials only to
+their intended destination.  It MUST NOT follow redirects when sending
+a Storage Request or use the provisioning token to access storage.
+
+The OCM Server MUST keep the provisioning token and storage credentials
+out of the user agent, logs and exchanges with remote OCM Servers.
+For selection it can present the protocol name, `id`, `mount_name` and
+`description` while holding the configurations server-side.  It MUST
+protect stored credentials from other users and delete them when no
+longer needed.
+
+The provisioning token can expire while a mount remains usable.
+Storage services MUST provide a way to revoke storage credentials and
+SSH key authorizations independently of that token.  Removing a local
+mount does not itself revoke access at the storage service.
 
 ## Secret Handling
 
@@ -1314,9 +1634,39 @@ Description: Open Cloud Mesh Share information for Protocol Server
 integration Change Controller: IETF Specification Document(s): the
 present Draft, once in RFC form
 
-No other IANA actions are required.  Neither the Integration API nor the
-introspection endpoint is exposed at a Well-Known URI; their locations
-are exchanged during pairing.
+## OCM Storage Integration Protocols Registry
+
+IANA is requested to create the "OCM Storage Integration Protocols"
+registry in the "Open Cloud Mesh (OCM) Parameters" group defined by
+[OCM].  It records the `name` values used in the `protocols` arrays
+of Storage Requests and Responses.
+Registration does not advertise support for a protocol in OCM API
+Discovery or define its use in a Share Creation.
+
+   Registration Policy: Specification Required [RFC8126]
+
+   Initial Contents:
+
+~~~
+   +==========+=====================+================+
+   | Protocol | Description         | Reference      |
+   +==========+=====================+================+
+   | s3       | S3 buckets          | This document  |
+   | ssh      | SFTP directories    | This document  |
+   | webdav   | WebDAV collections  | This document  |
+   +==========+=====================+================+
+~~~
+
+Protocol names MUST begin with a lowercase ASCII letter and contain
+only lowercase ASCII letters, digits and hyphens.  The Designated
+Expert MUST verify that the name is unique and the referenced
+specification defines the protocol's request fields, the name and
+contents of its mount array, and how the OCM Server authenticates
+and accesses the storage.
+
+Neither the Integration API nor the introspection endpoint is exposed
+at a Well-Known URI; their locations are exchanged during pairing.
+The Storage API URL is configured locally.
 
 # Copying conditions
 
@@ -1335,9 +1685,32 @@ Cloud Mesh](
 https://datatracker.ietf.org/doc/draft-ietf-ocm-open-cloud-mesh/)", Work
 in Progress.
 
+[OIDC] Sakimura, N., Bradley, J., Jones, M., de Medeiros, B. and
+Mortimore, C., "[OpenID Connect Core 1.0 incorporating errata set 2](
+https://openid.net/specs/openid-connect-core-1_0.html)", December 2023.
+
 [RFC2119] Bradner, S. "[Key words for use in RFCs to Indicate
 Requirement Levels](https://datatracker.ietf.org/doc/html/rfc2119)",
 March 1997.
+
+[RFC4253] Ylonen, T. and Lonvick, C. (ed), "[The Secure Shell (SSH)
+Transport Layer Protocol](
+https://datatracker.ietf.org/doc/html/rfc4253)", January 2006.
+
+[RFC4648] Josefsson, S., "[The Base16, Base32, and Base64 Data
+Encodings](https://datatracker.ietf.org/doc/html/rfc4648)", October
+2006.
+
+[RFC4918] Dusseault, L. M. "[HTTP Extensions for Web Distributed
+Authoring and Versioning](
+https://datatracker.ietf.org/doc/html/rfc4918)", June 2007.
+
+[RFC6749] Hardt, D. (ed), "[The OAuth 2.0 Authorization Framework](
+https://datatracker.ietf.org/html/rfc6749)", October 2012.
+
+[RFC6750] Jones, M. and Hardt, D., "[The OAuth 2.0 Authorization
+Framework: Bearer Token Usage](
+https://datatracker.ietf.org/doc/html/rfc6750)", October 2012.
 
 [RFC7517] Jones, M., "[JSON Web Key (JWK)](
 https://datatracker.ietf.org/doc/html/rfc7517)", May 2015.
@@ -1345,8 +1718,19 @@ https://datatracker.ietf.org/doc/html/rfc7517)", May 2015.
 [RFC7519] Jones, M., Bradley, J., Sakimura, N., "[JSON Web Token
 (JWT)](https://datatracker.ietf.org/doc/html/rfc7519)", May 2015.
 
+[RFC7617] Reschke, J., "[The 'Basic' HTTP Authentication Scheme](
+https://datatracker.ietf.org/doc/html/rfc7617)", September 2015.
+
+[RFC7636] Sakimura, N., Bradley, J. and Agarwal, N., "[Proof Key for
+Code Exchange by OAuth Public Clients](
+https://datatracker.ietf.org/doc/html/rfc7636)", September 2015.
+
 [RFC7662] Richer, J. (ed), "[OAuth 2.0 Token Introspection](
 https://datatracker.ietf.org/doc/html/rfc7662)", October 2015.
+
+[RFC8126] Cotton, M., Leiba, B. and Narten, T., "[Guidelines for Writing
+an IANA Considerations Section in RFCs](
+https://datatracker.ietf.org/doc/html/rfc8126)", June 2017.
 
 [RFC8174] Leiba, B. "[Ambiguity of Uppercase vs Lowercase in RFC 2119
 Key Words](https://datatracker.ietf.org/html/rfc8174)", May 2017.
@@ -1364,6 +1748,14 @@ Signatures](https://tools.ietf.org/html/rfc9421)", February 2024.
 [RFC9530] Polli, R., Marwood, D., "[Digest Fields](
 https://datatracker.ietf.org/doc/html/rfc9530)", February 2024.
 
+[RFC9700] Lodderstedt, T., Bradley, J., Labunets, A. and Fett, D.,
+"[Best Current Practice for OAuth 2.0 Security](
+https://datatracker.ietf.org/doc/html/rfc9700)", January 2025.
+
+[SigV4] Amazon Web Services, "[AWS Signature Version 4 for API
+requests](
+https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_sigv.html)".
+
 ## Informative References
 
 [RFC3552] Rescorla, E. and Korver, B.  "[Guidelines for Writing RFC Text
@@ -1371,16 +1763,13 @@ on Security
 Considerations](https://datatracker.ietf.org/doc/html/rfc3552)", BCP 72,
 July 2003.
 
-[RFC4918] Dusseault, L. M. "[HTTP Extensions for Web Distributed
-Authoring and Versioning]( https://datatracker.ietf.org/html/rfc4918/)",
-June 2007.
-
-[RFC6749] Hardt, D. (ed), "[The OAuth 2.0 Authorization Framework](
-https://datatracker.ietf.org/html/rfc6749)", October 2012.
-
 [RFC8693] Jones, M., Nadalin, A., Campbell, B., Bradley, J. and
 Mortimore, C., "[OAuth 2.0 Token Exchange](
 https://datatracker.ietf.org/doc/html/rfc8693)", January 2020.
+
+[RFC8707] Campbell, B., Bradley, J. and Tschofenig, H., "[Resource
+Indicators for OAuth 2.0](
+https://datatracker.ietf.org/doc/html/rfc8707)", February 2020.
 
 # Appendix A: Examples
 
