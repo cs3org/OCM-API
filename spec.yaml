@@ -1137,6 +1137,18 @@ components:
           description: Commits in increasing epoch order, without gaps.
           items:
             $ref: "#/components/schemas/CommitEntry"
+    GranularPermissions:
+      type: boolean
+      description: >
+        Applies independently to each protocol and resource type.
+        A value of `true` means that the Receiving Server grants
+        `create`, `update`, and `delete` separately where applicable.
+        It MUST NOT grant more permissions than the Sending Server specified.
+        An absent or `false` value gives no such assurance. The Sending
+        Server SHOULD then offer only read or full write access and SHOULD NOT
+        send a partial set of write permissions. In all cases, the Sending
+        Server MUST NOT replace a partial set with `write`.
+        The same rules apply to `permissions` in `SHARE_CHANGE_PERMISSION`.
     Discovery:
       type: object
       required:
@@ -1228,6 +1240,8 @@ components:
                         enum:
                           - absolute
                           - relative
+                      granular-permissions:
+                        $ref: "#/components/schemas/GranularPermissions"
                   webapp:
                     type: object
                     description: >
@@ -1260,6 +1274,8 @@ components:
                           enum:
                             - blank
                             - iframe
+                      granular-permissions:
+                        $ref: "#/components/schemas/GranularPermissions"
                   ssh:
                     type: string
                     description: >
@@ -1287,7 +1303,7 @@ components:
                 example:
                   webdav: /remote/dav/ocm/
                   webdav-receive: {
-                    "uri": "absolute"
+                    "uri": "absolute", "granular-permissions": true
                   }
                   webapp: {}
                   webapp-receive: {
@@ -1674,6 +1690,8 @@ components:
                   and `delete` in any given permissions set. A recipient
                   that only supports `write` SHOULD grant it when any of
                   `create`, `update`, or `delete` is present.
+                  This applies only if `granular-permissions` is absent or
+                  `false` in `webdav-receive` for this resource type.
                 - `share` allows re-share rights on the resource.
               items:
                 allOf:

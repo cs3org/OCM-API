@@ -1,5 +1,10 @@
 # Changelog
 
+## [Unreleased]
+
+* Added `granular-permissions` to WebDAV and WebApp discovery so
+  receivers can advertise support separately for each resource type.
+
 ## [1.5.1] - 2026-11-16 - Giuseppe Lo Presti <lopresti@cern.ch>
 
 * Introduced the notion of a collection.
