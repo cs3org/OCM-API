@@ -2373,14 +2373,14 @@ structure visible to the Receiving Server.  The token authorizes the
 Receiving Server to access the shared resource using the appropriate
 transport protocol (e.g., WebDAV).  The `expires_in` value indicates
 the token lifetime in seconds.  No new `refresh_token` is issued in the
-response.  Instead, the original `sharedSecret` remains valid, as its
-validity is tied to that of the associated Share: revoking or expiring
+response: instead, the original `sharedSecret` remains valid, as its
+validity is tied to that of the associated Share. Revoking or expiring
 the Share is what makes the `sharedSecret` invalid.
-
-Once the Receiving Server has sent a `sharedSecret` in a Token
-Request, it MUST NOT use that value as a WebDAV credential, even if
-it received no response.  When it needs another access token, it
-MUST send a new signed Token Request.
+Once the Receiving Server has established that the Token Exchange flow
+is to be adopted, and issued a Token Request, it MUST NOT fall back to
+using the `sharedSecret` as a WebDAV credential, even if it received no
+response.  When it needs another access token, it MUST send a new
+signed Token Request.
 
 
 ## Error Responses
