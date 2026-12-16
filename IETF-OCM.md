@@ -2325,16 +2325,19 @@ grant_type=refresh_token&client_id=receiver.example.org&refresh_token=\
 The `/ocm/token` path is illustrative: the request goes to the
 discovered `tokenEndPoint`, which is not a fixed path in the OCM API.
 The Receiving Server MUST sign each Token Request as specified in
-[HTTP Message Signatures](#http-message-signatures).  It MUST set
-`client_id` to its OCM Server Address and `refresh_token` to the
-`sharedSecret` received in the Share Creation.
+[HTTP Message Signatures](#http-message-signatures).  It MUST publish
+its public verification keys at the `jwksUri` in its Discovery
+response.  It MUST set `client_id` to its OCM Server Address and
+`refresh_token` to the `sharedSecret` received in the Share Creation.
 
-The Sending Server MUST verify the signature, verify that `client_id`
-identifies the signer, and validate the refresh token.  It MUST
-verify that the token was issued to that Receiving Server and that
-the Share still authorizes the requested access.  The issued access
-token MUST be limited to the authorized Resources, permissions and
-resource servers of that Share.
+The Sending Server MUST verify the signature using the public keys
+at the `jwksUri` discovered for the Receiving Server identified by
+`client_id`.  It MUST check that `client_id` identifies the signer,
+that the refresh token is valid and that it was issued to that
+Receiving Server.  It MUST verify that the Share still authorizes
+the requested access.  The issued access token MUST be limited to
+the authorized Resources, permissions and resource servers of that
+Share.
 
 The Receiving Server MAY reuse a valid refresh token to obtain a
 new access token.  The Sending Server MUST NOT reject the refresh
@@ -2372,11 +2375,12 @@ transport protocol (e.g., WebDAV).  The `expires_in` value indicates
 the token lifetime in seconds.  No new `refresh_token` is issued in the
 response.  Instead, the original `sharedSecret` remains valid, as its
 validity is tied to that of the associated Share: revoking or expiring
-the Share is what makes the `sharedSecret` invalid.  Furthermore, when
-a new access token is needed for a subsequent access, the same Token
-request MUST be executed again to obtain a new access token from the
-Sending Server, irrespective if it would allow the direct use of a
-`sharedSecret` as the bearer token.
+the Share is what makes the `sharedSecret` invalid.
+
+Once the Receiving Server has sent a `sharedSecret` in a Token
+Request, it MUST NOT use that value as a WebDAV credential, even if
+it received no response.  When it needs another access token, it
+MUST send a new signed Token Request.
 
 
 ## Error Responses
@@ -3677,9 +3681,12 @@ The complete changelog is updated in the OCM-API GitHub repository.
 * Improved and clarified the processing of Notifications. 
 * Renamed the "Share Creation Notification" action to "Share Creation",
   to differentiate it from all other Notifications.
-* Renamed the "Code Flow" to "Token Exchange", and added explicit
-  references to [RFC6749].  The text and the example now refer to
-  `refresh_token` as opposed to `authorization_code`.
+* Replaced the Code Flow with the OAuth 2.0 refresh token grant
+  (Section 6 of [RFC6749]).  Token Requests now use
+  `grant_type=refresh_token` and `refresh_token` in place of
+  `grant_type=authorization_code` and `code`.
+* Where exchange is optional, a receiver can choose legacy WebDAV
+  access up front.  A failed exchange now ends the access attempt.
 * Fixed signatures and examples.
 
 ## Version 08
