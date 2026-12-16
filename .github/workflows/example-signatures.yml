@@ -17,5 +17,5 @@ jobs:
       - name: Install cryptography
         run: pip install cryptography
 
-      - name: Verify Code Flow token request example
-        run: python tests/test_code_flow_example.py
+      - name: Verify Token Exchange request example
+        run: python tests/test_token_exchange_example.py

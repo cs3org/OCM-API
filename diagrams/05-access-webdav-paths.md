@@ -4,6 +4,7 @@ This example uses `protocol.webdav` and starts without a usable
 access token. The Receiving Server checks the WebDAV URI and
 token endpoint separately. See
 [Resource Access](../IETF-OCM.md#resource-access).
+Diagrams add no new normative rules.
 
 ```mermaid
 flowchart TD
@@ -16,7 +17,7 @@ flowchart TD
     ABS --> DAV{"WebDAV destination allowed<br/>by policy and HTTPS rules?"}
     REL --> DAV
     DAV -- "No" --> STOP
-    DAV -- "Yes" --> EXW{"Exchange required?"}
+    DAV -- "Yes" --> EXW{"Exchange required or secret<br/>already sent for exchange?"}
     EXW -- "Yes" --> TOKEN{"Exchange available?"}
     EXW -- "No" --> ATT{"Exchange offered and selected?"}
     ATT -- "Yes" --> POLICY
@@ -26,9 +27,7 @@ flowchart TD
     POLICY -- "No" --> STOP
     POLICY -- "Yes" --> POST["Signed POST to tokenEndPoint"]
     POST -- "Success" --> BEAR["Use the issued access token"]
-    POST -- "Redirect or failure" --> FAILED["Token Request failed"]
-    FAILED -- "Required" --> STOP
-    FAILED -- "Optional" --> TABLE["See Decision Table"]
+    POST -- "Redirect or failure" --> STOP
     BEAR --> MFA["Enforce must-use-mfa if present"]
     LEG --> MFA
     MFA --> PROP["PROPFIND with selected credential"]
@@ -49,8 +48,8 @@ flowchart TD
     class EXW,ATT,TOKEN,POLICY,MFA,URI,MATCH,DAV gate
     class BEAR,PROP,DONE ok
     class POST sign
-    class STOP,FAILED fail
-    class LEG,TABLE neutral
+    class STOP fail
+    class LEG neutral
 ```
 
 - [Discovery](../IETF-OCM.md#ocm-api-discovery) supplies
@@ -62,9 +61,11 @@ flowchart TD
   HTTP is limited to test setups with test credentials.
 - Exchange needs the sender's `exchange-token` capability and
   `tokenEndPoint`. Every [Token Request](../IETF-OCM.md#token-request)
-  is signed. A failed required exchange ends the access attempt.
-  The [Decision Table](../IETF-OCM.md#decision-table) covers
-  optional exchange.
+  is signed. A failed exchange ends the access attempt.
+- For a WebDAV-only share without `must-exchange-token`, the receiver
+  may choose legacy access before exchanging the secret. Once sent in
+  a Token Request, the same secret cannot be used directly for WebDAV.
+  See the [Decision Table](../IETF-OCM.md#decision-table).
 - The receiver does not follow redirects on Token Requests or
   authenticated WebDAV requests. A failed WebDAV request never causes
   a retry with `sharedSecret` in place of a token.

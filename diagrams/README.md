@@ -57,8 +57,8 @@ Only `must-exchange-token` binds from receiver `criteria[]` to sender
    publish through access and unshare.
 5. [05-access-webdav-paths.md](05-access-webdav-paths.md) - WebDAV token
    exchange, MFA, and bearer vs legacy sharedSecret paths.
-6. [06-access-webapp-code-flow.md](06-access-webapp-code-flow.md) -
-   WebApp Code Flow presentation via the browser and tokenEndPoint.
+6. [06-access-webapp-token-exchange.md](06-access-webapp-token-exchange.md) -
+   WebApp Token Exchange presentation via the browser and tokenEndPoint.
 7. [07-signing-directions.md](07-signing-directions.md) - who signs and
    who verifies each OCM API request; read this before implementing any
    signed endpoint.
@@ -76,7 +76,7 @@ Flowchart nodes use a fixed, CVD-safe palette:
 - **Red (fail)** - hard failures and discard outcomes.
 - **Light red (term)** - terminal states (declined, revoked, strict
   fail).
-- **Grey (neutral)** - omit paths, legacy fallback, polling.
+- **Grey (neutral)** - omit paths, legacy access, polling.
 - **Cyan (sign)** - HTTP Message Signature application.
 - **Indigo (verify)** - HTTP Message Signature verification.
 

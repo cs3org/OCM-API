@@ -6,38 +6,30 @@ Diagrams add no new normative rules; see IETF-OCM.md.
 ```mermaid
 flowchart TD
     START["Sending Server<br/>about to create share"]
-    START --> WA{"share includes<br/>protocol.webapp?"}
-    WA -- "Yes" --> WAY{"sender exposes<br/>exchange-token AND<br/>tokenEndPoint?"}
-    WA -- "No" --> FETCH["GET /.well-known/ocm<br/>on receiver FQDN"]
-    WAY -- "Yes" --> FETCH
-    WAY -- "No -> omit webapp<br/>from share" --> WOMIT["webapp omitted<br/>(continue preflight)"]
-    WOMIT --> FETCH
-
-    FETCH --> DOC["Parse discovery doc"]
-    DOC --> C["capabilities[]"]
-    C --> CCHK{"peer advertises<br/>exchange-token AND<br/>tokenEndPoint?"}
-    CCHK -- "Yes: peer supports<br/>code flow" --> CR["criteria[]"]
-    CCHK -- "No: lacks exchange-token<br/>or tokenEndPoint" --> CR
-
-    CR --> CRCHK{"must-exchange-token<br/>in criteria[]?"}
-    CRCHK -- "Yes" --> BIND["MUST include<br/>must-exchange-token<br/>in requirements[]"]
-    CRCHK -- "No" --> VOL{"sender policy<br/>for this share?"}
-    VOL -- "Legacy" --> OMIT["omit<br/>must-exchange-token"]
-    VOL -- "Strict" --> PEER{"peer exposes<br/>exchange-token?"}
-    PEER -- "Yes" --> VOLIN["voluntarily include<br/>must-exchange-token"]
-    PEER -- "No -> omit<br/>must-exchange-token" --> OMIT
-
-    BIND --> SENDCHK{"sender exposes<br/>exchange-token AND<br/>tokenEndPoint?"}
-    VOLIN --> SENDCHK
-    OMIT --> RT["resourceTypes[]"]
-
-    SENDCHK -- "Yes" --> RT
-    SENDCHK -- "No" --> STOP["MUST NOT create share"]
-
-    RT --> RTCHK{"receiver supports<br/>resourceType + shareType<br/>+ protocol?"}
-    RTCHK -- "Yes" --> BUILD["build Share Creation<br/>Notification"]
-    RTCHK -- "No" --> STOPRT["SHOULD NOT create share"]
-
+    START --> FETCH["Read receiver discovery"]
+    FETCH --> WA{"Offer WebApp?"}
+    WA -- "Yes" --> WAY{"Sender offers exchange-token<br/>and tokenEndPoint?"}
+    WAY -- "Yes" --> CAN{"Receiver advertises<br/>exchange-token?"}
+    CAN -- "Yes" --> BIND["Include must-exchange-token<br/>for each offered protocol"]
+    CAN -- "No" --> WOMIT
+    WAY -- "No" --> WOMIT["Omit WebApp"]
+    WOMIT --> LEFT{"WebDAV still offered?"}
+    LEFT -- "No" --> STOP["No share"]
+    LEFT -- "Yes" --> STRICT{"Receiver requires exchange?"}
+    WA -- "No, WebDAV only" --> STRICT
+    STRICT -- "Yes" --> SENDCHK{"Sender offers exchange-token<br/>and tokenEndPoint?"}
+    SENDCHK -- "Yes" --> BIND
+    SENDCHK -- "No" --> STOP
+    STRICT -- "No" --> VOL{"Require exchange voluntarily?"}
+    VOL -- "Yes" --> PEER{"Receiver offers exchange-token?"}
+    PEER -- "Yes" --> SENDCHK
+    PEER -- "No" --> OMIT["Normally omit<br/>must-exchange-token"]
+    VOL -- "No" --> OMIT
+    BIND --> RT["Check advertised resource type,<br/>share type and protocols"]
+    OMIT --> RT
+    RT --> OKAY{"Supported combination or<br/>file, user, WebDAV exception?"}
+    OKAY -- "Yes" --> BUILD["Create share"]
+    OKAY -- "No" --> STOPRT["SHOULD NOT create share"]
     BUILD --> SEND["POST /shares<br/>(sign if http-sig)"]
 
     classDef disc fill:#e8f0fe,stroke:#1a73e8,color:#174ea6
@@ -50,23 +42,19 @@ flowchart TD
     classDef sign fill:#e0f7fa,stroke:#00838f,color:#006064
     classDef verify fill:#e8eaf6,stroke:#3949ab,color:#1a237e
 
-    class START,FETCH,DOC,C,CR,RT disc
-    class WA,WAY,CCHK,CRCHK,VOL,PEER,SENDCHK,RTCHK gate
-    class BIND,VOLIN,BUILD,SEND share
+    class START,FETCH,RT disc
+    class WA,WAY,CAN,LEFT,STRICT,VOL,PEER,SENDCHK,OKAY gate
+    class BIND,BUILD,SEND share
     class STOP,STOPRT fail
     class WOMIT,OMIT neutral
 ```
 
-- WebApp-first: when a share includes `protocol.webapp`, the sender MUST
-  expose `exchange-token` and `tokenEndPoint` or omit webapp from the
-  offer. See [Share Creation
-  Notification](../IETF-OCM.md#share-creation-notification).
-- `capabilities[]`: what the peer can do; `criteria[]`: what the peer
-  demands of inbound shares. See [OCM API
-  Discovery](../IETF-OCM.md#ocm-api-discovery).
-- On voluntary strict policy, omit `must-exchange-token` when the peer
-  lacks `exchange-token`; do not fail preflight.
-- Before including `must-exchange-token` in `requirements[]`, the sender
-  itself MUST expose `exchange-token` and `tokenEndPoint`.
-- `resourceTypes[]` is the final preflight gate; `file` + `user` +
-  `webdav` is the interoperable baseline.
+- This example covers WebDAV and WebApp. If the sender keeps WebApp
+  in the offer, it includes `must-exchange-token` for both protocols
+  when both are offered. This example omits WebApp if the receiver
+  does not advertise `exchange-token`.
+- Check the receiver's `criteria` even after omitting WebApp. See
+  [Share Creation](../IETF-OCM.md#share-creation) for the conditions
+  on voluntary exchange and the `file`, `user`, `webdav` exception.
+- See [Discovery](../IETF-OCM.md#ocm-api-discovery) for the roles of
+  `capabilities` and `criteria`.

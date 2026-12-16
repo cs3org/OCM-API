@@ -14,10 +14,10 @@ flowchart TD
     PR --> CAP["capabilities[]"]
     CAP --> CF{"exchange-token?"}
     CF -- "Yes" --> TEP["MUST advertise<br/>tokenEndPoint"]
-    CF -- "No -> omit exchange-token;<br/>cannot honor strict" --> HS{"http-sig?"}
+    CF -- "No" --> HS{"Advertises http-sig<br/>or signs Token Requests?"}
     TEP --> HS
-    HS -- "Yes" --> JWKS["JWKS at<br/>/.well-known/jwks.json"]
-    HS -- "No -> omit http-sig" --> INV{"invites?"}
+    HS -- "Yes" --> JWKS["Advertise jwksUri"]
+    HS -- "No" --> INV{"invites?"}
     JWKS --> INV
     INV -- "Yes" --> IAD["SHOULD add<br/>inviteAcceptDialog"]
     INV -- "No -> omit invites" --> NOT{"notifications?"}
@@ -54,6 +54,8 @@ flowchart TD
   defined in [OCM API Discovery](../IETF-OCM.md#ocm-api-discovery).
 - `exchange-token` and `tokenEndPoint` MUST be paired when advertised;
   without them the server cannot honor inbound strict shares.
+- A server signing [Token Requests](../IETF-OCM.md#token-request)
+  publishes its public verification keys at `jwksUri`.
 - Other capabilities (`http-sig`, `invites`, `notifications`) are
   omitted from the document when unsupported.
 - `must-exchange-token` in `criteria[]` requires `exchange-token`; when

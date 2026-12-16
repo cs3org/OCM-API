@@ -17,14 +17,13 @@ flowchart TD
     ACC --> ACCESS["receiver accesses<br/>the resource"]
     NO_NTF --> ACCESS
     ACCESS --> N{"protocol?"}
-    N -- "webapp" --> WAPP["webapp access<br/>(see 06-access-<br/>webapp-code-flow)"]
-    N -- "webdav" --> EXW{"must-exchange-token<br/>in requirements[]?"}
-    EXW -- "Yes" --> MUST["MUST exchange<br/>(strict; no legacy;<br/>see 05-access-webdav-paths)"]
-    EXW -- "No (legacy only)" --> Q["sharedSecret access<br/>(legacy fallback)"]
-    EXW -- "No + MAY attempt" --> ATT["MAY attempt exchange<br/>(see 05-access-webdav-paths)"]
-    ATT -- "fail -> legacy" --> Q
-    MUST --> BEAR["bearer WebDAV access<br/>(see 05-access-webdav-paths)"]
-    ATT -- "success" --> BEAR
+    N -- "webapp" --> WAPP["webapp access<br/>(see 06-access-<br/>webapp-token-exchange)"]
+    N -- "webdav" --> EXW{"Exchange required or secret<br/>already sent for exchange?"}
+    EXW -- "Yes" --> POST["Signed Token Request"]
+    EXW -- "No, legacy still allowed" --> Q["Legacy WebDAV access"]
+    EXW -- "No, choose available exchange" --> POST
+    POST -- "Failure" --> STOP["Stop this access attempt"]
+    POST -- "Success" --> BEAR["WebDAV with access token"]
     ACCESS --> UNSH["SHARE_UNSHARED<br/>(SHOULD sign)"]
     ACCESS --> REVOKE["silent revoke<br/>(MAY; no notify)"]
 
@@ -42,11 +41,11 @@ flowchart TD
     class ADM,NTF,N,EXW gate
     class CREATE,RFS,ACC share
     class ACCESS ok
-    class DISC fail
+    class DISC,STOP fail
     class END_DECL,REVOKE term
     class NO_NTF,Q neutral
-    class MUST,ATT,BEAR ok
-    class UNSH sign
+    class BEAR ok
+    class UNSH,POST sign
 ```
 
 - Discovery publish and sender preflight are detailed in
@@ -55,10 +54,11 @@ flowchart TD
 - Discard reasons follow [Decision to
   Discard](../IETF-OCM.md#decision-to-discard) (signature, trust/JWKS,
   allow/deny lists, invite trust, protocol/resource checks).
-- Share Acceptance Notification is MAY; see [Share Acceptance
-  Notification](../IETF-OCM.md#share-acceptance-notification).
-- WebDAV access paths preserve legacy fallback when the sender does not
-  advertise `exchange-token`, and on failed optional exchange; see
+- A receiver may send a [share-state
+  notification](../IETF-OCM.md#share-acceptance-and-updating).
+- The WebDAV path assumes there is no usable access token. Where
+  permitted, the receiver may choose legacy access up front. A
+  failed exchange ends the attempt. See
   [05-access-webdav-paths.md](05-access-webdav-paths.md).
 - Post-access updates: `SHARE_UNSHARED` SHOULD be signed; silent revoke
   MAY omit notification. See [General

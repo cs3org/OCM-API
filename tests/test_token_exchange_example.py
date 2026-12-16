@@ -1,4 +1,4 @@
-"""Check that the Code Flow token request example in IETF-OCM.md verifies."""
+"""Check that the Token Exchange request example in IETF-OCM.md verifies."""
 
 import base64
 import hashlib
@@ -24,10 +24,10 @@ TARGET_URI = "https://cloud.example.org/ocm/token"
 def example():
     draft = (ROOT / "IETF-OCM.md").read_text()
     blocks = re.findall(
-        r'<sourcecode type="http" anchor="code-flow-token-request-example">'
+        r'<sourcecode type="http" anchor="token-exchange-request-example">'
         r'\n(.*?)\n</sourcecode>', draft, re.S)
     if len(blocks) != 1:
-        raise ValueError("expected one code-flow-token-request-example block")
+        raise ValueError("expected one token-exchange-request-example block")
     header, text = blocks[0].split("\n\n", 1)
     assert header == "NOTE: '\\' line wrapping per RFC 8792"
     # RFC 8792 single-backslash unfolding.
@@ -38,14 +38,35 @@ def example():
     return request_line, headers, body.encode()
 
 
-class CodeFlowExample(unittest.TestCase):
+class TokenExchangeExample(unittest.TestCase):
     def setUp(self):
         self.request_line, self.headers, self.body = example()
 
     def test_content_fields_match_body(self):
         self.assertEqual(int(self.headers["Content-Length"]), len(self.body))
         digest = base64.b64encode(hashlib.sha256(self.body).digest()).decode()
-        self.assertEqual(self.headers["Content-Digest"], f"sha-256=:{digest}:")
+        computed = f"sha-256=:{digest}:"
+        draft = self.headers["Content-Digest"]
+        if computed != draft:
+            print(f"\nContent-Digest mismatch:\n"
+                  f"  draft:    {draft}\n"
+                  f"  computed: {computed}\n"
+                  f"  body:     {self.body!r}")
+        self.assertEqual(draft, computed)
+
+    def test_refresh_token_form(self):
+        from urllib.parse import parse_qsl
+
+        self.assertEqual(self.request_line.split()[0], "POST")
+        self.assertEqual(self.headers["Content-Type"],
+                         "application/x-www-form-urlencoded")
+        fields = parse_qsl(self.body.decode("ascii"), keep_blank_values=True,
+                           strict_parsing=True)
+        self.assertCountEqual(fields, [
+            ("grant_type", "refresh_token"),
+            ("client_id", "receiver.example.org"),
+            ("refresh_token", "my_shared_secret"),
+        ])
 
     def test_signature_verifies_with_rfc9421_test_key(self):
         method, path, _ = self.request_line.split(" ")
@@ -65,6 +86,12 @@ class CodeFlowExample(unittest.TestCase):
         try:
             key.verify(base64.b64decode(sig), base.encode())
         except InvalidSignature:
+            print(f"\nSignature verification failed.\n"
+                  f"Signature base (sign this with the test-key-ed25519\n"
+                  f"private key and update the draft's Signature field):\n"
+                  f"-----\n{base}\n-----\n"
+                  f"Draft Signature-Input: {label}={params}\n"
+                  f"Draft signature ({sig_label}, base64): {sig}")
             self.fail("example signature does not verify")
 
 
