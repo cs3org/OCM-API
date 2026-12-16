@@ -1657,10 +1657,11 @@ components:
             uri:
               type: string
               description: >
-                A URI to access the remote resource. For a relative URI, use
-                the `protocols.webdav` prefix from the sender's discovery
-                entry matching the share's `resourceType`. If that prefix
-                is missing, stop the access attempt. An absolute URI may
+                A URI to access the remote resource. A relative URI is
+                appended to the `protocols.webdav` path from the sender's
+                discovery entry matching the share's `resourceType`, on the
+                host of the sender's OCM server. If discovery has no such
+                path, stop the access attempt. An absolute URI may
                 have a different origin from discovery. Before sending
                 credentials, the receiver MUST apply local policy to the
                 resolved URI and use HTTPS except in test setups with test
