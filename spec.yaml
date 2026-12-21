@@ -460,6 +460,32 @@ paths:
                     message: User left the system
                     user:
                       userId: alice@alice.example.org
+              mlsInvite:
+                summary: An admin invites a user to join a federated group
+                value:
+                  notificationType: MLS_INVITE
+                  senderDomain: cloud.example.org
+                  shareType: community
+                  notification:
+                    community:
+                      mlsGroupId: vZRgndk_lcmjF7f33fIk3w
+                      inviteId: tW_zTGQXmD6fxWhB7N0HPg
+                      userId: bob@othercloud.example.org
+                      inviter: alice@cloud.example.org
+                      groupOcmAddress: research@cloud.example.org
+                      role: member
+              mlsInviteResponse:
+                summary: The invited user accepts the invitation
+                value:
+                  notificationType: MLS_INVITE_RESPONSE
+                  senderDomain: othercloud.example.org
+                  shareType: community
+                  notification:
+                    community:
+                      mlsGroupId: vZRgndk_lcmjF7f33fIk3w
+                      inviteId: tW_zTGQXmD6fxWhB7N0HPg
+                      userId: bob@othercloud.example.org
+                      accepted: true
               mlsWelcome:
                 summary: MLS Welcome envelope (illustrative content)
                 value:
@@ -2569,8 +2595,8 @@ components:
                         mlsGroupId:
                           type: string
                           description: >-
-                            Base64url MLS group_id hint; the MLS message carries the authoritative
-                            value.
+                            Base64url MLS group_id. When an MLS message is present,
+                            the group_id in that message is authoritative.
                       not:
                         required: [serverUrl]
                   not:
@@ -2617,6 +2643,78 @@ components:
           oneOf:
             - required: [userId]
             - required: [serverUrl]
+    MLSInvitationEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/MLSNotificationEnvelope'
+        - type: object
+          properties:
+            notification:
+              type: object
+              required: [community]
+              properties:
+                community:
+                  type: object
+                  required: [inviteId, userId]
+                  properties:
+                    inviteId:
+                      type: string
+                      minLength: 1
+                      description: >
+                        Opaque identifier chosen by the Admin Server. It SHOULD be
+                        a fresh, unpredictable nonce for each new invitation.
+                    userId:
+                      $ref: '#/components/schemas/OCMAddress'
+                  not:
+                    anyOf:
+                      - required: [content]
+                      - required: [keyPackages]
+    MLSInviteNotification:
+      description: >
+        The inviting admin's home server sends this notification to the
+        invited user's home server before requesting a KeyPackage.
+      allOf:
+        - $ref: '#/components/schemas/MLSInvitationEnvelope'
+        - type: object
+          properties:
+            notificationType:
+              type: string
+              enum: [MLS_INVITE]
+            notification:
+              type: object
+              properties:
+                community:
+                  type: object
+                  required: [inviter, groupOcmAddress, role]
+                  properties:
+                    inviter:
+                      $ref: '#/components/schemas/OCMAddress'
+                    groupOcmAddress:
+                      $ref: '#/components/schemas/OCMAddress'
+                    role:
+                      type: string
+                      enum: [member, admin]
+    MLSInviteResponseNotification:
+      description: >
+        The Admin Server MUST process a response only once, from the invited
+        user's authenticated home server, with inviteId, mlsGroupId and userId
+        matching a pending invitation.
+      allOf:
+        - $ref: '#/components/schemas/MLSInvitationEnvelope'
+        - type: object
+          properties:
+            notificationType:
+              type: string
+              enum: [MLS_INVITE_RESPONSE]
+            notification:
+              type: object
+              properties:
+                community:
+                  type: object
+                  required: [accepted]
+                  properties:
+                    accepted:
+                      type: boolean
+                      description: True if the user accepted the invitation, false if declined.
     MLSWelcomeNotification:
       allOf:
         - $ref: '#/components/schemas/MLSNotificationEnvelope'
@@ -2771,9 +2869,11 @@ components:
                           - required: [serverUrl]
     MLSNotification:
       description: >
-        Strict profile for the five MLS lifecycle types. Core receivers use
+        Strict profile for MLS notification types. Core receivers use
         NewNotification to accept unfamiliar types without processing MLS.
       anyOf:
+        - $ref: "#/components/schemas/MLSInviteNotification"
+        - $ref: "#/components/schemas/MLSInviteResponseNotification"
         - $ref: "#/components/schemas/MLSWelcomeNotification"
         - $ref: "#/components/schemas/MLSProposalNotification"
         - $ref: "#/components/schemas/MLSCommitNotification"

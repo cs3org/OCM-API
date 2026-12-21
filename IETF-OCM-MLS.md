@@ -744,10 +744,9 @@ the rejoin procedure ({{rejoin}}).
 
 # Group Lifecycle
 
-The group lifecycle is entirely independent of other OCM lifecycles
-(token-exchange, shares, invitations etc.).  Members are added and
-removed through MLS group operations conveyed via the `/notifications`
-endpoint.
+The group lifecycle is independent of the Invite flow, token exchange
+and sharing procedures defined in [OCM].  Members are added and removed
+through MLS group operations conveyed via the `/notifications` endpoint.
 
 ## Group Creation
 
@@ -770,6 +769,26 @@ capabilities advertised in the prospective members' KeyPackages
 ([RFC9420] Section 11).  Implementations of this document MUST support
 the mandatory-to-implement MLS cipher suite
 MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519 ([RFC9420] Section 17.1).
+
+## Member Invitations (RECOMMENDED) {#member-invitations}
+
+Before requesting a KeyPackage to add a new user to a federated group,
+the Admin Server SHOULD obtain the user's consent by sending an
+`MLS_INVITE` notification to the user's home server
+({{mls-notification-types}}).
+
+Once it sends an invitation, the Admin Server MUST NOT request a
+KeyPackage for that addition or initiate an Add proposal until it
+receives a matching `MLS_INVITE_RESPONSE` with `accepted` set to
+`true` ({{security-considerations}}).  HTTP 201 confirms delivery
+only.  Silence does not constitute consent.
+
+Acceptance applies only to the proposed group and role.  It does not
+imply acceptance of any Share addressed to the group.  The usual
+requirements for KeyPackage retrieval ({{keypackage-distribution}}),
+admin approval ({{admins}}) and the MLS Add procedure apply.  Rejoining
+({{rejoin}}) and reinitialisation ({{reinit}}) preserve membership
+and do not require invitations.
 
 ## Group Admins {#admins}
 
@@ -979,19 +998,19 @@ than share-scoped.  In accordance with [OCM], their payloads omit the
 `providerId` field, and set exactly one of `shareType` or
 `resourceType`, depending on the kind of group, as detailed below.  The
 `notification` object is REQUIRED and carries all MLS-specific
-parameters.  The `mlsGroupId` field carries the
-base64url-encoded MLS `group_id` as advisory routing information, used
-to dispatch the message to the right group state without parsing the
-MLS message; the authoritative `group_id` is the one inside the MLS
-message itself, and a mismatch between the two MUST be treated as an
-error.  At the OCM layer, Communities are identified by their OCM
+parameters.  The `mlsGroupId` field carries the base64url-encoded MLS
+`group_id`.  When a notification carries an MLS message, `mlsGroupId`
+is an advisory routing hint.  The `group_id` inside the MLS message is
+authoritative, and a mismatch MUST be treated as an error.
+At the OCM layer, Communities are identified by their OCM
 Address: in particular, the `groupId` field of the application data
 carried inside `MLS_APPLICATION` messages ({{key-distribution}},
 {{credential-update}}) is the group's OCM Address, never the MLS
 `group_id`.
 
-Both kinds of group defined in this document use these notification
-types, and a recipient distinguishes them by the `shareType` or
+`MLS_INVITE` and `MLS_INVITE_RESPONSE` apply only to federated groups
+of users.  Both kinds of group use the other notification types.
+A recipient distinguishes the two kinds of group by the `shareType` or
 `resourceType` field and by the object of the same name in the
 `notification` object: for a federated group of users, `shareType` is
 `"community"`, `resourceType` is omitted, and the
@@ -1012,6 +1031,8 @@ the fields below, with the server-Federation substitutions above for
 
 | Notification type | Required fields besides `mlsGroupId` |
 | --- | --- |
+| `MLS_INVITE` | `inviteId, userId, inviter, groupOcmAddress, role` |
+| `MLS_INVITE_RESPONSE` | `inviteId`, `userId`, `accepted` |
 | `MLS_WELCOME` | `userId`, `content` |
 | `MLS_PROPOSAL` | `content` |
 | `MLS_COMMIT` | `content` |
@@ -1028,6 +1049,66 @@ proposals.  Proposals covered by a Commit are instead redistributed
 together with that Commit, as described under `MLS_COMMIT` below.  Admin
 clients, as the only committers ({{admins}}), MUST satisfy all
 considerations of [RFC9420] Section 12.4.
+
+### MLS_INVITE
+
+The Admin Server sends this notification on behalf of the inviting
+admin.  The fields `inviter`, `userId` and `groupOcmAddress` carry the
+OCM Addresses of the admin, the invited user and the group,
+respectively.  The proposed `role` is either `"member"` or `"admin"`.
+The `inviteId` is a non-empty, opaque string identifying this
+invitation ({{security-considerations}}).  Both `MLS_INVITE` and
+`MLS_INVITE_RESPONSE` MUST omit `content` and `keyPackages`.
+
+~~~ json
+{
+  "notificationType": "MLS_INVITE",
+  "senderDomain": "cloud.example.org",
+  "shareType": "community",
+  "notification": {
+    "community": {
+      "mlsGroupId": "vZRgndk_lcmjF7f33fIk3w",
+      "inviteId": "tW_zTGQXmD6fxWhB7N0HPg",
+      "userId": "bob@othercloud.example.org",
+      "inviter": "alice@cloud.example.org",
+      "groupOcmAddress": "research@cloud.example.org",
+      "role": "member"
+    }
+  }
+}
+~~~
+{:#mls-invite-example}
+
+The receiving server MUST verify that `inviter` belongs to the
+authenticated `senderDomain` and that `userId` identifies a local user.
+It MUST present the inviter, group and proposed role to that user and
+ask whether to join.  Retransmissions with the same authenticated
+`senderDomain` and `inviteId` identify a single invitation.
+
+### MLS_INVITE_RESPONSE
+
+When the invited user responds, their home server MUST send this
+notification to the authenticated `senderDomain` of the invitation.
+It MUST copy `inviteId`, `mlsGroupId` and `userId` unchanged from the
+invitation.  It MUST set the boolean `accepted` to `true` only if the
+user explicitly accepts the invitation and to `false` if they decline.
+
+~~~ json
+{
+  "notificationType": "MLS_INVITE_RESPONSE",
+  "senderDomain": "othercloud.example.org",
+  "shareType": "community",
+  "notification": {
+    "community": {
+      "mlsGroupId": "vZRgndk_lcmjF7f33fIk3w",
+      "inviteId": "tW_zTGQXmD6fxWhB7N0HPg",
+      "userId": "bob@othercloud.example.org",
+      "accepted": true
+    }
+  }
+}
+~~~
+{:#mls-invite-response-example}
 
 ### MLS_WELCOME
 
@@ -2380,6 +2461,20 @@ forward secrecy for its duration; [RFC9420] Section 14 requires such
 state to be deleted promptly, so the retention is bounded in time and
 limited to servers that have observed the failover trigger.
 
+**Member invitations.** The Admin Server SHOULD generate a fresh,
+unpredictable nonce for each `inviteId`, for example 128 random bits
+encoded as base64url.  It MUST NOT reuse an `inviteId` for a different
+invitation.  Retransmissions of the same invitation use the same
+`inviteId`.
+
+The Admin Server MUST process an `MLS_INVITE_RESPONSE` only if its
+`inviteId`, `mlsGroupId` and `userId` exactly match a pending
+invitation and the HTTP Message Signature authenticates `senderDomain`
+as the home server named in that invitation's `userId`.  For the first
+matching response, it MUST atomically record the decision and close
+the invitation, whether the user accepted or declined.  This prevents
+a replayed response from authorising a subsequent addition.
+
 **Rejoin.** The rejoin procedure ({{rejoin}}) lets a home server replace
 its own users' leaves with fresh KeyPackages on the strength of its HTTP
 Signature alone, without per-request admin approval.  The procedure
@@ -2445,9 +2540,11 @@ time.  This is an accepted privacy trade-off inherent to this design:
 servers need the membership information to route shares and
 notifications, resolve community shares to local users, and enforce
 admin policy.  Federated groups do not provide anonymous membership or
-hidden administrator roles.  The information is not exposed by the
-protocol to servers outside the group, although an authorized member or
-Member Server can disclose it, and transport protection prevents
+hidden administrator roles.  An invitation ({{member-invitations}})
+discloses the group identifiers and the inviting admin's OCM Address
+to the invited user and their home server.  The protocol does not
+expose the full roster to servers outside the group, although a member
+or Member Server can disclose it.  Transport protection prevents
 exposure to outside observers in transit.
 
 **Admin set integrity.** The admin set and the group's OCM Address are
@@ -2556,15 +2653,17 @@ Notification Types" registry defined in [OCM], within the "Open Cloud
 Mesh (OCM) Parameters" group:
 
 ~~~
-   +===================+===========+===============+
-   | Notification Type | Scope     | Reference     |
-   +===================+===========+===============+
-   | MLS_WELCOME       | Recipient | This document |
-   | MLS_PROPOSAL      | Recipient | This document |
-   | MLS_COMMIT        | Recipient | This document |
-   | MLS_APPLICATION   | Recipient | This document |
-   | MLS_REJOIN        | Recipient | This document |
-   +===================+===========+===============+
+   +=====================+===========+===============+
+   | Notification Type   | Scope     | Reference     |
+   +=====================+===========+===============+
+   | MLS_INVITE          | Recipient | This document |
+   | MLS_INVITE_RESPONSE | Recipient | This document |
+   | MLS_WELCOME         | Recipient | This document |
+   | MLS_PROPOSAL        | Recipient | This document |
+   | MLS_COMMIT          | Recipient | This document |
+   | MLS_APPLICATION     | Recipient | This document |
+   | MLS_REJOIN          | Recipient | This document |
+   +=====================+===========+===============+
 ~~~
 
 The following entry is to be registered in the "OCM Share Types"
@@ -2633,6 +2732,8 @@ process and it shall be removed when going to RFC last call.
 The complete changelog is updated in the OCM-API GitHub repository.
 
 ## WG Version 02
+* Added `MLS_INVITE` and `MLS_INVITE_RESPONSE` for obtaining a user's
+  consent before adding them to a federated group.
 * Specified Servers Federation groups: an MLS group whose members are
   the OCM Servers of a Federation, providing the cryptographically
   guaranteed Directory Service model of [OCM].  One leaf per member
