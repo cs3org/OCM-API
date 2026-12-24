@@ -18,6 +18,8 @@ EXAMPLE_SCHEMAS = {
     "mls-ratchet-tree-response-example": "RatchetTreeResponse",
     "mls-commits-response-example": "CommitsResponse",
     "mls-server-welcome-example": "MLSWelcomeNotification",
+    "mls-invite-example": "MLSInviteNotification",
+    "mls-invite-response-example": "MLSInviteResponseNotification",
     "mls-welcome-example": "MLSWelcomeNotification",
     "mls-proposal-example": "MLSProposalNotification",
     "mls-commit-example": "MLSCommitNotification",
@@ -58,6 +60,9 @@ def boundary_cases():
                       "label": label})
 
     for kind, fields in (
+            ("invite", {"inviteId": "", "userId": 7, "inviter": 7,
+                        "groupOcmAddress": 7, "role": "owner"}),
+            ("invite-response", {"inviteId": "", "userId": 7, "accepted": "true"}),
             ("welcome", {"userId": 7, "content": {}}),
             ("proposal", {"content": {}}),
             ("commit", {"content": {}}),
@@ -76,6 +81,15 @@ def boundary_cases():
                     del federation[field]
                 add("envelopes", "MLSNotification", invalid, False,
                     f"{kind}: {label} {field}")
+
+    declined = deepcopy(examples["mls-invite-response-example"])
+    declined["notification"]["community"]["accepted"] = False
+    add("envelopes", "MLSNotification", declined, label="declined invitation")
+    for kind in ("invite", "invite-response"):
+        for field, value in (("content", "message"), ("keyPackages", [])):
+            invalid = deepcopy(examples[f"mls-{kind}-example"])
+            invalid["notification"]["community"][field] = value
+            add("envelopes", "MLSNotification", invalid, False, f"{kind}: forbidden {field}")
 
     proposal = examples["mls-proposal-example"]
     for field, wrong in (("notificationType", 7), ("senderDomain", 7),
@@ -140,13 +154,13 @@ def boundary_cases():
         empty["notification"]["community"]["keyPackages"] = packages
         add("entries", "MLSRejoinNotification", empty, label=f"unbounded package array: {packages}")
 
-    for kind in ("welcome", "proposal", "commit", "application", "rejoin"):
+    for kind in ("invite", "invite-response", "welcome", "proposal", "commit", "application", "rejoin"):
         event = deepcopy(examples[f"mls-{kind}-example"])
         del event["shareType"]
         event["resourceType"] = "federation"
         group = event["notification"].pop("community")
         group["federationId"] = "sciencemesh"
-        if kind == "welcome":
+        if "userId" in group:
             del group["userId"]
             group["serverUrl"] = "https://receiver.example.org:8443"
         if kind == "rejoin":
@@ -154,8 +168,11 @@ def boundary_cases():
                 del item["userId"]
                 item["serverUrl"] = "https://receiver.example.org:8443"
         event["notification"]["federation"] = group
-        add("servers", "MLSNotification", event, label=kind)
         add("servers", "NewNotification", event, label=f"core {kind}")
+        if kind in ("invite", "invite-response"):
+            add("servers", "MLSNotification", event, False, f"{kind}: community only")
+            continue
+        add("servers", "MLSNotification", event, label=kind)
         for field in ("federationId", "mlsGroupId",
                       "keyPackages" if kind == "rejoin" else "content",
                       *(("serverUrl",) if kind == "welcome" else ())):
@@ -355,7 +372,8 @@ class MLSSchemaTests(unittest.TestCase):
         body = self.spec["paths"]["/notifications"]["post"]["requestBody"]
         media = body["content"]["application/json"]
         self.assertEqual(media["schema"], {"$ref": "#/components/schemas/NewNotification"})
-        operation_names = {"mlsWelcome", "mlsProposal", "mlsCommit", "mlsApplication", "mlsRejoin"}
+        operation_names = {"mlsInvite", "mlsInviteResponse", "mlsWelcome", "mlsProposal",
+                           "mlsCommit", "mlsApplication", "mlsRejoin"}
         self.assertEqual({name for name in media["examples"] if name.startswith("mls")},
                          operation_names)
         for name in sorted(operation_names):
