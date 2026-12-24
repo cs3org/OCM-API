@@ -527,7 +527,9 @@ is unique for the requesting server.  A receiving server MUST reject a
 request if it has previously accepted the same `(senderDomain, keyid,
 nonce)` tuple within its signature freshness window.  It MUST perform
 signature verification, replay detection, and rate limiting before
-delivering or consuming a KeyPackage.
+delivering or consuming a KeyPackage.  It responds with HTTP 401 and
+the authentication challenge defined in [OCM] if the signature is
+missing, invalid or replayed.
 
 A receiving server MAY apply local policies and access controls to the
 verified `senderDomain` and MAY refuse to serve KeyPackages to a
@@ -2661,6 +2663,7 @@ The complete changelog is updated in the OCM-API GitHub repository.
 * Removed the ratchet tree from the Welcome; newly added Member Servers
   retrieve it from an Admin Server.  Added retrieval of missed Commits
   from Admin Servers, closing the Commit retransmission open issue.
+* Specified the 401 response for requests that fail authentication.
 
 ## WG Version 01
 * Added authenticated requester discovery for KeyPackage requests while

@@ -101,6 +101,9 @@ paths:
                 $ref: "#/components/schemas/400"
         "401":
           description: The request signature is missing, invalid, or replayed.
+          headers:
+            WWW-Authenticate:
+              $ref: "#/components/headers/SignatureChallenge"
           content:
             application/json:
               schema:
@@ -188,6 +191,9 @@ paths:
                 $ref: "#/components/schemas/400"
         "401":
           description: The request signature is missing, invalid, or replayed.
+          headers:
+            WWW-Authenticate:
+              $ref: "#/components/headers/SignatureChallenge"
           content:
             application/json:
               schema:
@@ -284,6 +290,9 @@ paths:
                 $ref: "#/components/schemas/400"
         "401":
           description: The request signature is missing, invalid, or replayed.
+          headers:
+            WWW-Authenticate:
+              $ref: "#/components/headers/SignatureChallenge"
           content:
             application/json:
               schema:
@@ -357,6 +366,9 @@ paths:
           description: >
             Sender cannot be authenticated, e.g. the request carries no HTTP
             Message Signature or its signature does not verify.
+          headers:
+            WWW-Authenticate:
+              $ref: "#/components/headers/SignatureChallenge"
           content:
             application/json:
               schema:
@@ -566,6 +578,9 @@ paths:
                 $ref: "#/components/schemas/400"
         "401":
           description: Requestor cannot be authenticated.
+          headers:
+            WWW-Authenticate:
+              $ref: "#/components/headers/SignatureChallenge"
           content:
             application/json:
               schema:
@@ -637,6 +652,15 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "401":
+          description: Invite Receiver OCM Server cannot be authenticated.
+          headers:
+            WWW-Authenticate:
+              $ref: "#/components/headers/SignatureChallenge"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "403":
           description: Invite Receiver OCM Server is not trusted to accept this Invite
             (see [Invite Acceptance
@@ -653,6 +677,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
 components:
+  headers:
+    SignatureChallenge:
+      required: true
+      description: >
+        Challenge asking for an HTTP Message Signature. See Authentication
+        Challenge in the OCM Internet-Draft.
+      schema:
+        type: string
+      example: OCM-Signature
   parameters:
     id:
       name: id
@@ -1373,6 +1406,8 @@ components:
               `{ "error": "<code>" }` where code is one of invalid_request,
               invalid_client, invalid_grant, unauthorized_client,
               unsupported_grant_type, or invalid_scope)
+            - 401: Permitted instead of 400 for invalid_client, with the
+              same error object. Include `WWW-Authenticate: OCM-Signature`.
           example: https://cloud.example.org/ocm/token
         directoryEndPoint:
           type: string

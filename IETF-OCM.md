@@ -475,6 +475,9 @@ A 200 response status means the Invite Acceptance Request was
 successful.
 A 400 response status means the Invite Token is invalid or does not
 exist.
+A 401 response status means the Invite Receiver OCM Server could not be
+authenticated (see [Authentication
+Challenge](#authentication-challenge)).
 A 403 response status means the Invite Receiver OCM Server is not
 trusted to accept this Invite.
 A 409 response status means the Invite was already accepted.
@@ -1384,6 +1387,35 @@ that the payload is consistent with the signer, i.e. that the
 actions implied by the payload were initiated on behalf of the
 origin of the request.
 
+## Authentication Challenge
+
+A 401 response to an OCM API request means that its sender could not be
+authenticated.  For example, a required HTTP Message Signature may be
+missing or fail the checks in [Verification
+Requirements](#verification-requirements), including when no key to
+verify it can be found.  The response MUST include a `WWW-Authenticate`
+header field (see Section 15.5.2 of [RFC9110]) with a challenge for the
+`OCM-Signature` authentication scheme:
+
+~~~
+HTTP/1.1 401 Unauthorized
+WWW-Authenticate: OCM-Signature
+~~~
+{: type="http"}
+
+This scheme is for origin servers only.  It asks the client to sign the
+request as described in [Signing Requirements](#signing-requirements).
+The credentials are carried in the `Signature-Input` and `Signature`
+fields [RFC9421], not in the `Authorization` field.  The challenge has
+no parameters, and clients MUST ignore any that they do not recognise.
+
+As HTTP caches do not recognise these credentials, a response that could
+otherwise be cached, such as any response to a signed GET request, MUST
+include `Cache-Control: no-store` (see Section 16.4.2 of [RFC9110]).
+
+After a 401 response, a sender MUST NOT repeat a signed request without
+its signature, whether or not the response carries this challenge.
+
 ## Signing Direction Index
 
 This subsection is informative.  Signing always applies to Token
@@ -1812,7 +1844,8 @@ representing an object with the following string fields:
 A 400 response status means some parameters were invalid or missing.
 A 401 response status means the Sending Server could not be
 authenticated, for instance when the request carries no HTTP Message
-Signature or its signature does not verify.
+Signature or its signature does not verify (see [Authentication
+Challenge](#authentication-challenge)).
 A 403 response status means the Sending Server is not authorized to
 create shares.
 Other status codes carry their ordinary HTTP semantics [RFC9110].
@@ -1928,6 +1961,11 @@ A receiver that accepts a notification MUST respond with HTTP 201 and
 no body.  Senders SHOULD treat any 2xx response as confirmation of
 receipt and MUST ignore its body.  Receipt does not confirm completion
 of the requested action.
+
+A 401 response status means the sender could not be authenticated (see
+[Authentication Challenge](#authentication-challenge)).
+A 403 response status means the sender is not authorized to send the
+notification or to request the operation.
 
 ## Share Acceptance and Updating
 
@@ -2416,6 +2454,12 @@ response with a JSON object containing an OAuth 2.0 error code
 ~~~
 {: type="json"}
 
+If the Receiving Server cannot be authenticated, the error code is
+`invalid_client`.  As an exception to the above, the Sending Server MAY
+then use HTTP 401 instead of 400 (see Section 5.2 of [RFC6749]), with
+the challenge described in [Authentication
+Challenge](#authentication-challenge).
+
 Permitted error codes are `invalid_request`, `invalid_client`,
 `invalid_grant`, `unauthorized_client`, `unsupported_grant_type`
 and `invalid_scope` (Section 5.2 of [RFC6749]).
@@ -2503,6 +2547,22 @@ Status:
 
 Related information:
 : N/A
+
+## HTTP Authentication Scheme
+
+The following value is to be registered in the "Hypertext Transfer
+Protocol (HTTP) Authentication Scheme Registry" (see Section 16.4.1 of
+[RFC9110]):
+
+Authentication Scheme Name:
+: OCM-Signature
+
+Pointer to specification text:
+: RFC XXXX (this document), [](#authentication-challenge)
+
+Notes:
+: For origin servers only.  The credentials are carried in the
+  Signature-Input and Signature fields.
 
 ## JSContact Types Registry
 
@@ -3701,6 +3761,9 @@ The complete changelog is updated in the OCM-API GitHub repository.
   into the finer-grained `create`, `update`, and `delete` permissions,
   keeping `write` as their union for backwards compatibility.
 * Improved and clarified the processing of Notifications. 
+* Defined the `OCM-Signature` authentication scheme as the challenge
+  for 401 responses, and described 401 for Invite Acceptance,
+  Notifications and Token Requests.
 * Renamed the "Share Creation Notification" action to "Share Creation",
   to differentiate it from all other Notifications.
 * Replaced the Code Flow with the OAuth 2.0 refresh token grant
