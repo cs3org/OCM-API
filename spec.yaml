@@ -325,18 +325,19 @@ paths:
       responses:
         "201":
           description: >
-            Consumer successfully received the share. The response might contain
-            the display name of the recipient of the share for general user
-            experience improvement.
+            The Receiving Server successfully received the share.
           content:
             application/json:
               schema:
                 type: object
+                required: [recipientDisplayName]
                 properties:
                   recipientDisplayName:
                     type: string
                     description: >
-                      Display name of the recipient
+                      The recipient's display name. Send the empty string when
+                      the name is unavailable or withheld. An empty string
+                      conveys no display name.
                     example: John Doe
                   recipientPublicKeys:
                     type: array

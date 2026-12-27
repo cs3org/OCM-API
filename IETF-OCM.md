@@ -1806,6 +1806,11 @@ A 201 response status means the Share Creation Request was successful.
 In this case, the response body MUST contain a JSON document
 representing an object with the following string fields:
   - REQUIRED: `recipientDisplayName` - the Recipient's display name.
+    If the name is unavailable or the Receiving Server withholds it,
+    the Receiving Server MUST send the empty string (`""`).
+    The Sending Server MUST treat the empty string as no display name
+    supplied. For compatibility with older implementations, it SHOULD
+    treat an absent field the same way.
   - OPTIONAL: `recipientPublicKeys` - the Recipient's public key(s).
     This property MUST be returned when the protocol of the incoming
     share was `ssh`.
