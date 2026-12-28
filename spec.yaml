@@ -16,6 +16,12 @@ servers:
     variables:
       ocm_endpoint:
         default: cloud.example.org/ocm
+# Keep operations untagged so ReDoc lists each endpoint directly.
+tags:
+  - name: Common types
+  - name: Core OCM schemas
+  - name: MLS schemas
+  - name: IP schemas
 paths:
   /.well-known/ocm:
     servers:
@@ -741,6 +747,7 @@ components:
         default: 1
   schemas:
     "400":
+      x-tags: [Common types]
       type: object
       allOf:
         - $ref: "#/components/schemas/Error"
@@ -762,6 +769,7 @@ components:
                       validation error.
                     example: NOT_FOUND
     Error:
+      x-tags: [Common types]
       type: object
       required:
         - message
@@ -774,6 +782,7 @@ components:
             information on the cause of the error.
           example: RESOURCE_NOT_FOUND
     IPProtocolFields:
+      x-tags: [IP schemas]
       description: >
         Credential-free protocol fields; required entries depend on context.
       allOf:
@@ -787,6 +796,7 @@ components:
             not:
               required: [sharedSecret]
     IPShareProtocol:
+      x-tags: [IP schemas]
       description: >
         Full IP protocol payload, using the core fields without credentials.
       allOf:
@@ -800,6 +810,7 @@ components:
             ssh:
               required: [uri]
     IPShareProvisioningRequest:
+      x-tags: [IP schemas]
       type: object
       description: >
         Share fields sent to {integrationAPI}/shares on a paired Protocol
@@ -844,6 +855,7 @@ components:
             requirements:
             - must-exchange-token
     IPShareProvisioningResponse:
+      x-tags: [IP schemas]
       type: object
       description: >
         Optional status and partial allocated protocol fields. Returned
@@ -857,6 +869,7 @@ components:
       example:
         status: stored
     IPTokenPreparationResponse:
+      x-tags: [IP schemas]
       type: object
       description: >
         Delegated Token Server preparation reply. Unlike ordinary provisioning,
@@ -872,6 +885,7 @@ components:
           webdav:
             sharedSecret: illustrative-minted-secret
     IPShareRevocationRequest:
+      x-tags: [IP schemas]
       type: object
       description: Share Revocation Request sent to {integrationAPI}/revoke.
       required: [sender, providerId]
@@ -884,6 +898,7 @@ components:
         sender: alice@cloud.example.org
         providerId: 7c084226-d9a1-11e6-bf26-cec0c932ce01
     IPShareRevocationResponse:
+      x-tags: [IP schemas]
       type: object
       description: Optional status after an idempotent revocation.
       properties:
@@ -892,6 +907,7 @@ components:
       example:
         status: revoked
     IPIntrospectionRequest:
+      x-tags: [IP schemas]
       type: object
       description: >
         Form fields for application/x-www-form-urlencoded at the introspection
@@ -904,6 +920,7 @@ components:
       example:
         token: shr-9wq4xkz7vmd2
     OCMIPClaim:
+      x-tags: [IP schemas]
       type: object
       description: >
         Share information for self-contained access. Parties are bound by the
@@ -923,6 +940,7 @@ components:
         expiration:
           $ref: "#/components/schemas/ShareFields/properties/expiration"
     IPAccessTokenHeader:
+      x-tags: [IP schemas]
       type: object
       description: >
         Decoded JOSE header for an IP access token. The algorithm MUST be
@@ -945,6 +963,7 @@ components:
         alg: EdDSA
         kid: cloud.example.org#key1
     IPCommonClaims:
+      x-tags: [IP schemas]
       type: object
       properties:
         iss:
@@ -969,6 +988,7 @@ components:
         ocm_ip:
           $ref: "#/components/schemas/OCMIPClaim"
     IPTokenClaims:
+      x-tags: [IP schemas]
       description: >
         Decoded RFC 9068 claims in both IP issuance modes. The audience is the
         receiving principal. HTTPS, pairing, issuer/key and identity binding,
@@ -985,6 +1005,7 @@ components:
               type: string
               description: Token identifier as in RFC 9068.
     IPProvisionedTokenClaims:
+      x-tags: [IP schemas]
       description: >
         Provisioned token claims. client_id identifies the stored Share Record;
         ocm_ip is forbidden so the token cannot mix integration modes.
@@ -1001,6 +1022,7 @@ components:
         exp: 1781190060
         jti: f3b9c0aa-2f6e-4d57-9d24-6f0a1f6d9b11
     IPSelfContainedTokenClaims:
+      x-tags: [IP schemas]
       description: >
         Self-contained token claims. exp MUST NOT exceed the Share expiration
         when present.
@@ -1026,6 +1048,7 @@ components:
               permissions:
               - read
     IPIntrospectionResponse:
+      x-tags: [IP schemas]
       description: >
         Inactive, active provisioned or active self-contained introspection.
         An active response requires exactly one of client_id and ocm_ip.
@@ -1036,6 +1059,7 @@ components:
         - $ref: "#/components/schemas/IPActiveProvisionedIntrospectionResponse"
         - $ref: "#/components/schemas/IPActiveSelfContainedIntrospectionResponse"
     IPInactiveIntrospectionResponse:
+      x-tags: [IP schemas]
       type: object
       required: [active]
       properties:
@@ -1046,6 +1070,7 @@ components:
       example:
         active: false
     IPActiveIntrospectionResponse:
+      x-tags: [IP schemas]
       allOf:
         - $ref: "#/components/schemas/IPCommonClaims"
         - type: object
@@ -1055,6 +1080,7 @@ components:
               type: boolean
               enum: [true]
     IPActiveProvisionedIntrospectionResponse:
+      x-tags: [IP schemas]
       description: Illustrative active response naming a provisioned Share.
       allOf:
         - $ref: "#/components/schemas/IPActiveIntrospectionResponse"
@@ -1069,6 +1095,7 @@ components:
         exp: 1781190060
         client_id: 7c084226-d9a1-11e6-bf26-cec0c932ce01
     IPActiveSelfContainedIntrospectionResponse:
+      x-tags: [IP schemas]
       allOf:
         - $ref: "#/components/schemas/IPActiveIntrospectionResponse"
         - required: [ocm_ip]
@@ -1092,6 +1119,7 @@ components:
               - read
     # MLS
     KeyPackageEntry:
+      x-tags: [MLS schemas]
       type: object
       required:
         - mediaType
@@ -1113,6 +1141,7 @@ components:
           description: Base64url-encoded MLS KeyPackage without padding.
           example: ZXhhbXBsZS1tbHMta2V5LXBhY2thZ2U
     KeyPackageResponse:
+      x-tags: [MLS schemas]
       type: object
       required: [keyPackages]
       properties:
@@ -1129,6 +1158,7 @@ components:
         - required: [userId]
         - required: [serverId]
     RatchetTreeResponse:
+      x-tags: [MLS schemas]
       type: object
       required:
         - mlsGroupId
@@ -1163,6 +1193,7 @@ components:
                 defined in RFC 9420 Section 12.4.3.3, without padding.
               example: ZXhhbXBsZS1yYXRjaGV0LXRyZWU
     CommitEntry:
+      x-tags: [MLS schemas]
       type: object
       required:
         - epoch
@@ -1189,6 +1220,7 @@ components:
           description: Base64url-encoded MLS PublicMessage carrying the Commit.
           example: ZXhhbXBsZS1tbHMtY29tbWl0
     CommitsResponse:
+      x-tags: [MLS schemas]
       type: object
       required:
         - mlsGroupId
@@ -1204,6 +1236,7 @@ components:
           items:
             $ref: "#/components/schemas/CommitEntry"
     Discovery:
+      x-tags: [Core OCM schemas]
       type: object
       required:
         - enabled
@@ -1475,6 +1508,7 @@ components:
             to `/index.php/apps/sciencemesh/accept?token=zi5kooKu3ivohr9a&providerDomain=example.com`.
           example: /index.php/apps/sciencemesh/accept
     Directory:
+      x-tags: [Core OCM schemas]
       type: object
       description: >
         The Federations an OCM Server is a member of, as exposed at the
@@ -1512,6 +1546,7 @@ components:
             - url: http://192.168.1.1:8080
               displayName: Test OCM Server
     Federation:
+      x-tags: [Core OCM schemas]
       type: object
       description: >
         One Federation of OCM Servers and its membership.
@@ -1569,6 +1604,7 @@ components:
                 description: A human-readable name for the OCM Server.
                 example: My OCM Server
     ShareFields:
+      x-tags: [Core OCM schemas]
       type: object
       anyOf:
         - not:
@@ -1678,6 +1714,7 @@ components:
             a cached copy of a dataset that was made available for an efficient
             data transfer to the destination server.
     ShareProtocolFields:
+      x-tags: [Core OCM schemas]
       type: object
       properties:
         name:
@@ -1973,6 +2010,7 @@ components:
           capabilities SHOULD be advertised in order for a sender to ensure
           the recipient can parse such customized payloads.
     NewShare:
+      x-tags: [Core OCM schemas]
       type: object
       required:
         - shareWith
@@ -2092,6 +2130,7 @@ components:
                 accessTypes: ["datatx"]
                 uri: extuser@cloud.example.org:/7c084226-d9a1-11e6-bf26-cec0c932ce01
     NewNotification:
+      x-tags: [Core OCM schemas]
       type: object
       required:
         - notificationType
@@ -2183,6 +2222,7 @@ components:
             - $ref: "#/components/schemas/FederationMembershipNotification"
             - $ref: "#/components/schemas/NotificationOfOtherType"
     ShareStateNotification:
+      x-tags: [Core OCM schemas]
       type: object
       description: >
         Payload constraints for share lifecycle events; see Share Identity
@@ -2224,6 +2264,7 @@ components:
                   items:
                     $ref: "#/components/schemas/SharePermission"
     CollectionDeclinedNotification:
+      x-tags: [Core OCM schemas]
       type: object
       required:
         - notificationType
@@ -2252,6 +2293,7 @@ components:
                 shareWith:
                   $ref: "#/components/schemas/OCMAddress"
     ReshareRequestNotification:
+      x-tags: [Core OCM schemas]
       type: object
       required:
         - notificationType
@@ -2288,6 +2330,7 @@ components:
                   items:
                     $ref: "#/components/schemas/SharePermission"
     ShareRequestNotification:
+      x-tags: [Core OCM schemas]
       type: object
       required:
         - notificationType
@@ -2328,6 +2371,7 @@ components:
         required:
           - collectionSize
     UserRemovedNotification:
+      x-tags: [Core OCM schemas]
       type: object
       required:
         - notificationType
@@ -2361,6 +2405,7 @@ components:
         required:
           - resourceType
     GroupRemovedNotification:
+      x-tags: [Core OCM schemas]
       type: object
       required:
         - notificationType
@@ -2392,6 +2437,7 @@ components:
         required:
           - resourceType
     ContactRemovedNotification:
+      x-tags: [Core OCM schemas]
       type: object
       required:
         - notificationType
@@ -2432,6 +2478,7 @@ components:
         required:
           - resourceType
     FederationMembershipNotification:
+      x-tags: [Core OCM schemas]
       type: object
       required: [notificationType, resourceType, notification]
       not:
@@ -2459,6 +2506,7 @@ components:
                 mlsGroupId:
                   type: string
     NotificationOfOtherType:
+      x-tags: [Core OCM schemas]
       type: object
       description: >
         Other notification types satisfy the common envelope. Built-in types
@@ -2480,6 +2528,7 @@ components:
               - OCM_SERVER_ADDED
               - OCM_SERVER_LEFT
     SharePermission:
+      x-tags: [Core OCM schemas]
       type: string
       description: >
         A permission value of the webdav or webapp protocol. `view`
@@ -2493,6 +2542,7 @@ components:
         - share
         - view
     OCMServerAddress:
+      x-tags: [Common types]
       type: string
       minLength: 1
       description: >
@@ -2502,6 +2552,7 @@ components:
         explicit ports and all other spelling.
       example: cloud.example.org:8443
     OCMAddress:
+      x-tags: [Common types]
       type: string
       minLength: 1
       description: >
@@ -2510,6 +2561,7 @@ components:
         Address. Split at the last "@"; compare identifiers byte for byte.
       example: alice@cloud.example.org:8443
     AcceptedInvite:
+      x-tags: [Core OCM schemas]
       type: object
       required:
         - recipientProvider
@@ -2540,6 +2592,7 @@ components:
           description: Name of the Invite Receiver.
           example: Richard Feynman
     AcceptedInviteResponse:
+      x-tags: [Core OCM schemas]
       type: object
       required:
         - userID
@@ -2559,6 +2612,7 @@ components:
           description: Name of the Invite Sender.
           example: John Doe
     TokenRequest:
+      x-tags: [Core OCM schemas]
       type: object
       required:
         - grant_type
@@ -2588,6 +2642,7 @@ components:
             6 of [RFC6749]. It MUST NOT exceed the scope originally granted.
             OCM defines no mapping from share permissions to OAuth scopes.
     TokenResponse:
+      x-tags: [Core OCM schemas]
       type: object
       required:
         - access_token
@@ -2615,6 +2670,7 @@ components:
             (Section 5.1 of [RFC6749]).
 
     MLSNotificationEnvelope:
+      x-tags: [MLS schemas]
       allOf:
         - $ref: '#/components/schemas/NewNotification'
         - not:
@@ -2673,6 +2729,7 @@ components:
               not:
                 required: [shareType]
     MLSRejoinKeyPackage:
+      x-tags: [MLS schemas]
       allOf:
         - $ref: '#/components/schemas/KeyPackageEntry'
         - type: object
@@ -2686,6 +2743,7 @@ components:
             - required: [userId]
             - required: [serverUrl]
     MLSInvitationEnvelope:
+      x-tags: [MLS schemas]
       allOf:
         - $ref: '#/components/schemas/MLSNotificationEnvelope'
         - type: object
@@ -2711,6 +2769,7 @@ components:
                       - required: [content]
                       - required: [keyPackages]
     MLSInviteNotification:
+      x-tags: [MLS schemas]
       description: >
         The inviting admin's home server sends this notification to the
         invited user's home server before requesting a KeyPackage.
@@ -2736,6 +2795,7 @@ components:
                       type: string
                       enum: [member, admin]
     MLSInviteResponseNotification:
+      x-tags: [MLS schemas]
       description: >
         The Admin Server MUST process a response only once, from the invited
         user's authenticated home server, with inviteId, mlsGroupId and userId
@@ -2758,6 +2818,7 @@ components:
                       type: boolean
                       description: True if the user accepted the invitation, false if declined.
     MLSWelcomeNotification:
+      x-tags: [MLS schemas]
       allOf:
         - $ref: '#/components/schemas/MLSNotificationEnvelope'
         - type: object
@@ -2788,6 +2849,7 @@ components:
                       type: string
                       description: Base64url-encoded MLS Welcome.
     MLSProposalNotification:
+      x-tags: [MLS schemas]
       allOf:
         - $ref: '#/components/schemas/MLSNotificationEnvelope'
         - type: object
@@ -2813,6 +2875,7 @@ components:
                       type: string
                       description: Base64url-encoded MLS PublicMessage carrying a Proposal.
     MLSCommitNotification:
+      x-tags: [MLS schemas]
       allOf:
         - $ref: '#/components/schemas/MLSNotificationEnvelope'
         - type: object
@@ -2852,6 +2915,7 @@ components:
                       items:
                         type: string
     MLSApplicationNotification:
+      x-tags: [MLS schemas]
       allOf:
         - $ref: '#/components/schemas/MLSNotificationEnvelope'
         - type: object
@@ -2879,6 +2943,7 @@ components:
                       description: >-
                         Base64url-encoded MLS PrivateMessage; decrypted data uses MLSApplicationData.
     MLSRejoinNotification:
+      x-tags: [MLS schemas]
       allOf:
         - $ref: '#/components/schemas/MLSNotificationEnvelope'
         - type: object
@@ -2910,6 +2975,7 @@ components:
                           - $ref: '#/components/schemas/MLSRejoinKeyPackage'
                           - required: [serverUrl]
     MLSNotification:
+      x-tags: [MLS schemas]
       description: >
         Strict profile for MLS notification types. Core receivers use
         NewNotification to accept unfamiliar types without processing MLS.
@@ -2922,6 +2988,7 @@ components:
         - $ref: "#/components/schemas/MLSApplicationNotification"
         - $ref: "#/components/schemas/MLSRejoinNotification"
     MLSWrappedKey:
+      x-tags: [MLS schemas]
       type: object
       required: [resourceId, groupId, wrappedKey]
       properties:
@@ -2933,6 +3000,7 @@ components:
           type: string
           description: Base64url-encoded nonce, wrapped file key and tag.
     MLSCredentialUpdate:
+      x-tags: [MLS schemas]
       type: object
       required: [providerId, groupId, recipient, sharedSecret]
       properties:
@@ -2945,6 +3013,7 @@ components:
         sharedSecret:
           type: string
     MLSApplicationData:
+      x-tags: [MLS schemas]
       type: object
       description: >
         Decrypted PrivateMessage application data. Combined keys and credentials
@@ -2973,6 +3042,7 @@ components:
             recipient: othercloud.example.org
             sharedSecret: "<new transport credential>"
     MLSEncryption:
+      x-tags: [MLS schemas]
       allOf:
         - $ref: "#/components/schemas/NewShare/properties/encryption"
         - type: object
@@ -2989,6 +3059,7 @@ components:
                   type: string
                   enum: [AES-128-GCM, AES-256-GCM, CHACHA20-POLY1305]
     MLSEncryptedShare:
+      x-tags: [MLS schemas]
       allOf:
         - $ref: "#/components/schemas/NewShare"
         - type: object
