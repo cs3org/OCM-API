@@ -1707,7 +1707,7 @@ components:
             permissions:
               type: array
               minItems: 1
-              description: >
+              description: |
                 The permissions granted to the sharee. If present, this array
                 MUST NOT be empty. If omitted, the permissions are unspecified
                 and access remains subject to the Sending Server's authorization.
@@ -1719,10 +1719,17 @@ components:
                 - `write` allows create, update, and delete rights on the
                   resource. It is kept for backwards compatibility and
                   SHALL be interpreted as the union of `create`, `update`,
-                  and `delete` in any given permissions set. A recipient
-                  that only supports `write` SHOULD grant it when any of
-                  `create`, `update`, or `delete` is present.
+                  and `delete` in any given permissions set.
                 - `share` allows re-share rights on the resource.
+
+                None of `create`, `update`, or `delete` implies either of the
+                others. The Receiving Server decides which operations to offer
+                under its local policy. If a Share grants some but not all of
+                `create`, `update`, and `delete`, the Receiving Server MAY
+                offer or withhold any of these operations whose permission it
+                cannot interpret or represent separately. The Sending Server
+                decides whether to authorize each request it receives for
+                access to the Resource.
               items:
                 allOf:
                   - $ref: "#/components/schemas/SharePermission"

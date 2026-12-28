@@ -1650,8 +1650,15 @@ servers, [OCM-IP] is the RECOMMENDED reference implementation.
       interpreted as the union of `create`, `update`, and `delete`
       in any given permissions set.
     - `share` allows re-share rights on the Resource.
-    A Receiving Server that only supports `write` SHOULD grant it
-    when any of `create`, `update`, or `delete` is present.
+
+    None of `create`, `update`, or `delete` implies either of the
+    others.  The Receiving Server decides which operations to offer
+    under its local policy.  If a Share grants some but not all of
+    `create`, `update`, and `delete`, the Receiving Server MAY offer
+    or withhold any of these operations whose permission it cannot
+    interpret or represent separately.  The Sending Server decides
+    whether to authorize each request it receives for access to the
+    Resource.
   - OPTIONAL requirements (array of strings) -
     The requirements that the sharee MUST fulfill to
     access the Resource.  If present, it MUST NOT be empty.  A subset
