@@ -5,7 +5,7 @@ info:
     Open Cloud Mesh OpenAPI Specification.
     The semantic of the Protocol Specification is detailed in the OCM Internet-Draft document
     published at the [IETF Datatracker](https://datatracker.ietf.org/doc/draft-ietf-ocm-open-cloud-mesh).
-  version: 1.6.0
+  version: 2.0.0
   x-logo:
     url: logo.png
 servers:
@@ -598,7 +598,7 @@ paths:
         description: The JSON object with a new notification
         required: true
       responses:
-        "201":
+        "202":
           description: >
             Notification accepted. The response has no body. Receipt does
             not guarantee a state change or distributed completion.
@@ -788,9 +788,6 @@ components:
       allOf:
         - $ref: "#/components/schemas/ShareProtocolFields"
         - type: object
-          # name is scalar metadata; every other member is a protocol entry.
-          properties:
-            name: {}
           additionalProperties:
             type: object
             not:
@@ -801,7 +798,7 @@ components:
         Full IP protocol payload, using the core fields without credentials.
       allOf:
         - $ref: "#/components/schemas/IPProtocolFields"
-        - required: [name]
+        - minProperties: 1
           properties:
             webdav:
               required: [uri]
@@ -838,7 +835,6 @@ components:
         shareType: user
         resourceType: file
         protocol:
-          name: multi
           webdav:
             uri: 7c084226-d9a1-11e6-bf26-cec0c932ce01
             permissions:
@@ -1042,7 +1038,6 @@ components:
           resourceType: folder
           name: dataset-2026
           protocol:
-            name: multi
             webdav:
               uri: 9b2e41d7-aa31-4a02-9f0d-3c5e8b7a6f10
               permissions:
@@ -1112,7 +1107,6 @@ components:
           resourceType: folder
           name: dataset-2026
           protocol:
-            name: multi
             webdav:
               uri: 4f6a2c81-77b0-4c0e-9e64-1d2f3a5b6c7d
               permissions:
@@ -1243,6 +1237,7 @@ components:
         - apiVersion
         - endPoint
         - resourceTypes
+        - jwksUri
       properties:
         enabled:
           type: boolean
@@ -1250,7 +1245,7 @@ components:
         apiVersion:
           type: string
           description: The OCM API version this endpoint supports
-          example: 1.6.0
+          example: 2.0.0
         endPoint:
           type: string
           description: The URI of the OCM API available at this endpoint
@@ -1407,9 +1402,8 @@ components:
               - invites
               - invite-wayf
               - notifications
-              - protocol-object
           example:
-            - protocol-object
+            - exchange-token
             - invites
             - http-sig
         criteria:
@@ -1433,12 +1427,10 @@ components:
           type: string
           format: uri
           description: >
-            Optional URL of a JWK Set document [RFC7517] containing the
-            public keys this OCM Server uses for HTTP Message Signatures
-            [RFC9421]. The URL is discovered from this field; it is not a
-            fixed path in the OCM API. If the server advertises `http-sig`
-            or signs Token Requests, `jwksUri` MUST be in its discovery
-            response and MUST use https, though implementations MAY fall
+            URL of a JWK Set document [RFC7517] containing the public keys
+            this OCM Server uses for HTTP Message Signatures [RFC9421]. The
+            URL is discovered from this field; it is not a fixed path in
+            the OCM API. It MUST use https, though implementations MAY fall
             back to HTTP in testing setups.
           example: https://cloud.example.org/ocm/jwks
         tokenEndPoint:
@@ -1717,30 +1709,6 @@ components:
       x-tags: [Core OCM schemas]
       type: object
       properties:
-        name:
-          type: string
-          description: >
-            The name of the protocol. Default: `multi`.
-            If `multi` is given, one or more protocol endpoints are expected
-            to be defined according to the optional properties specified below.
-            Otherwise, at least `webdav` is expected to be supported, and
-            its options MAY be given in the opaque `options` payload for
-            compatibility with v1.0 implementations (see examples). Note
-            though that this format is deprecated.
-            Warning: client implementers should be aware that v1.1+ servers
-            MAY support both `webdav` and `multi`, but v1.0 servers MAY
-            only support `webdav`.
-            This field may be removed in a future version of the spec.
-        options:
-          type: object
-          description: >
-            This property is now deprecated. Implementations are encouraged to
-            transition to the new optional properties defined below, such that
-            this field may be removed in a future version of the spec.
-            For WebDAV access using `protocol.options`, use the
-            `protocols.webdav` prefix from the sender's discovery entry
-            matching the share's `resourceType`. Stop this access attempt
-            if the prefix is missing.
         webdav:
           type: object
           properties:
@@ -2080,7 +2048,7 @@ components:
             Other custom protocols might be added in the future.
           allOf:
             - $ref: "#/components/schemas/ShareProtocolFields"
-            - required: [name]
+            - minProperties: 1
               properties:
                 webdav:
                   required: [uri, sharedSecret]
@@ -2089,53 +2057,38 @@ components:
                 ssh:
                   required: [uri]
           example:
-            singleProtocolLegacy:
-              name: webdav
-              options:
-                sharedSecret: hfiuhworzwnur98d3wjiwhr
-                permissions: some permissions scheme
-            singleProtocol:
-              name: multi
-              webdav:
-                uri: 7c084226-d9a1-11e6-bf26-cec0c932ce01
-                sharedSecret: hfiuhworzwnur98d3wjiwhr
-                permissions:
-                  - read
-                  - write
-            multipleProtocols:
-              name: multi
-              webdav:
-                accessTypes: ["remote", "datatx"]
-                uri: https://cloud.example.org/remote/dav/ocm/7c084226-d9a1-11e6-bf26-cec0c932ce01
-                sharedSecret: hfiuhworzwnur98d3wjiwhr
-                permissions:
-                  - read
-                requirements:
-                  - must-use-mfa
-                  - must-exchange-token
-              webapp:
-                uri: https://apps.example.org/hedgedoc/7c084226-d9a1-11e6-bf26-cec0c932ce01
-                sharedSecret: hfiuhworzwnur98d3wjiwhr
-                targets:
-                  - blank
-                permissions:
-                  - read
-                requirements:
-                  - must-use-mfa
-                  - must-exchange-token
-                appIconHint: text/markdown
-                apps:
-                  - name: HedgeDoc
-                    mediaTypes:
-                      - text/markdown
-                      - text/html
-                  - name: Collabora
-                    mediaTypes:
-                      - application/vnd.oasis.opendocument.text
-                      - application/vnd.oasis.opendocument.spreadsheet
-              ssh:
-                accessTypes: ["datatx"]
-                uri: extuser@cloud.example.org:/7c084226-d9a1-11e6-bf26-cec0c932ce01
+            webdav:
+              accessTypes: ["remote", "datatx"]
+              uri: https://cloud.example.org/remote/dav/ocm/7c084226-d9a1-11e6-bf26-cec0c932ce01
+              sharedSecret: hfiuhworzwnur98d3wjiwhr
+              permissions:
+                - read
+              requirements:
+                - must-use-mfa
+                - must-exchange-token
+            webapp:
+              uri: https://apps.example.org/hedgedoc/7c084226-d9a1-11e6-bf26-cec0c932ce01
+              sharedSecret: hfiuhworzwnur98d3wjiwhr
+              targets:
+                - blank
+              permissions:
+                - read
+              requirements:
+                - must-use-mfa
+                - must-exchange-token
+              appIconHint: text/markdown
+              apps:
+                - name: HedgeDoc
+                  mediaTypes:
+                    - text/markdown
+                    - text/html
+                - name: Collabora
+                  mediaTypes:
+                    - application/vnd.oasis.opendocument.text
+                    - application/vnd.oasis.opendocument.spreadsheet
+            ssh:
+              accessTypes: ["datatx"]
+              uri: extuser@cloud.example.org:/7c084226-d9a1-11e6-bf26-cec0c932ce01
     NewNotification:
       x-tags: [Core OCM schemas]
       type: object
@@ -2176,11 +2129,6 @@ components:
             E.g. user, group, community, etc. Implementers MAY define additional
             custom types, provided that they are registered in the respective
             OCM IANA Registry.
-        providerId:
-          type: string
-          description: >
-            Optional unique identifier of the underlying resource. This property
-            is now deprecated, in favor of including it in the notification object.
         collectionId:
           type: string
           description: >
@@ -3086,7 +3034,6 @@ components:
         providerId: 7c084226-d9a1-11e6-bf26-cec0c932ce01
         name: experiment-data.tar
         protocol:
-          name: multi
           webdav:
             uri: experiment-data.tar
             sharedSecret: "<per-Member-Server secret>"

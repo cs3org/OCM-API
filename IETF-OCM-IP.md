@@ -1407,8 +1407,8 @@ POST /services/ocm/shares HTTP/1.1
 Host: hub.example.org
 Date: Wed, 10 Jun 2026 14:00:00 GMT
 Content-Type: application/json
-Content-Digest: sha-256=:ENfuyyRU0yFW73E4NOx3EXuJJxPOa+crVo6dOfGH77o=:
-Content-Length: 669
+Content-Digest: sha-256=:RmOFLD00StalEvHCg1z/ALpWY5xh52DD7EGnsJEeNTI=:
+Content-Length: 648
 Signature-Input: ocm=("@method" "@target-uri" "content-digest" \
   "content-length");created=1781186400;\
   keyid="cloud.example.org#key1";alg="ed25519";tag="ocm"
@@ -1423,7 +1423,6 @@ Signature: ocm=:[signature-value]:
   "shareType": "user",
   "resourceType": "file",
   "protocol": {
-    "name": "multi",
     "webdav": {
       "uri": "7c084226-d9a1-11e6-bf26-cec0c932ce01",
       "permissions": [
@@ -1564,7 +1563,6 @@ When the Receiving Server performs the Token Exchange at
     "resourceType": "folder",
     "name": "dataset-2026",
     "protocol": {
-      "name": "multi",
       "webdav": {
         "uri": "9b2e41d7-aa31-4a02-9f0d-3c5e8b7a6f10",
         "permissions": ["read"]
@@ -1647,7 +1645,6 @@ Content-Type: application/json
     "resourceType": "folder",
     "name": "dataset-2026",
     "protocol": {
-      "name": "multi",
       "webdav": {
         "uri": "4f6a2c81-77b0-4c0e-9e64-1d2f3a5b6c7d",
         "permissions": [
