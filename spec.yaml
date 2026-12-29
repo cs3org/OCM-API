@@ -102,7 +102,10 @@ paths:
           headers:
             Content-Digest:
               required: true
-              description: RFC 9530 digest of the response body.
+              description: >
+                RFC 9530 digest of the response body. When signed with a
+                post-quantum HTTP Message Signature, the signed digest
+                includes sha-512.
               schema:
                 type: string
             Signature-Input:

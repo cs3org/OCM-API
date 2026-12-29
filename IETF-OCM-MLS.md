@@ -585,10 +585,13 @@ and verify the response signature before using a KeyPackage.  The
 response `keyid` is opaque and MUST NOT be used to identify the
 responding server.
 When requesting KeyPackages for a group requiring `pq-mls`
-({{pq-cipher-suites}}), the requester MUST request a
-post-quantum response signature and MUST reject a classical-signed
-response, even if the signer also publishes a post-quantum key.  The
-response's signed `Content-Digest` MUST use `sha-512`.  KeyPackage
+({{pq-cipher-suites}}), the requester MUST request a post-quantum
+response signature and MUST reject a classical-signed response, even
+if the signer also publishes a post-quantum key.
+
+When a KeyPackage response uses a post-quantum HTTP Message Signature,
+its signed `Content-Digest` MUST include `sha-512`.  The requester
+MUST verify that digest against the response body.  KeyPackage
 signatures and cipher suites MUST be checked separately from the
 response signature.
 
@@ -845,20 +848,21 @@ capabilities specified below.  It is independent of Discovery's
 `must-use-pqc` criterion for OCM HTTP Message Signatures [OCM].
 
 Implementations supporting `pq-mls` MUST implement
-`MLS_128_MLKEM768X25519_CHACHA20POLY1305_SHA384_MLDSA44`.  The other
-suites listed above are OPTIONAL.  The suite with
-Ed25519 protects confidentiality against harvest-now-decrypt-later
-attacks but not authentication against an active quantum-capable
-attacker; it does not satisfy `pq-mls`.  Hybrid KEMs qualify.  An OCM
-Server joining such a group MUST publish a post-quantum signing key
-in its JWKS ([OCM] Keys and Algorithms), support the group's MLS
-cipher suite, and provide a KeyPackage for that suite in a
-post-quantum-signed response ({{keypackage-distribution}}).  An admin
-client MUST verify these capabilities before adding the server's first
-member; it MUST verify the selected suite and KeyPackages for every
-member it adds.
+`MLS_128_MLKEM768X25519_CHACHA20POLY1305_SHA384_MLDSA44` and MUST
+support `ML-DSA-65` for signing and verifying OCM HTTP Message
+Signatures with `ml-dsa-65` [OCM].  The other suites listed above are
+OPTIONAL.  The suite with Ed25519 protects confidentiality against
+harvest-now-decrypt-later attacks but not authentication against an
+active quantum-capable attacker; it does not satisfy `pq-mls`.  Hybrid
+KEMs qualify.  An OCM Server joining such a group MUST publish an
+`ML-DSA-65` signing key in its JWKS ([OCM] Keys and Algorithms),
+support the group's MLS cipher suite, and provide a KeyPackage for
+that suite in a post-quantum-signed response
+({{keypackage-distribution}}).  An admin client MUST verify these
+capabilities before adding the server's first member; it MUST verify
+the selected suite and KeyPackages for every member it adds.
 The Group Owner Server and Member Servers processing the Add MUST
-verify that the new server publishes a post-quantum signing key in
+verify that the new server publishes an `ML-DSA-65` signing key in
 its JWKS and that the KeyPackage uses the group's suite.
 Implementations retain the [RFC9420] mandatory-to-implement suite
 for use with communities that do not require PQC.
@@ -1527,7 +1531,7 @@ Its `required_capabilities` extension MUST continue to require
 `app_data_dictionary` and `app_data_update`.  Before committing the
 ReInit proposal, the admin client MUST verify that every member can
 provide a KeyPackage for the successor suite.  When adding `pq-mls`,
-it MUST also verify that every Member Server publishes a post-quantum
+it MUST also verify that every Member Server publishes an `ML-DSA-65`
 signing key in its JWKS and provides a KeyPackage for that suite in a
 post-quantum-signed response ({{keypackage-distribution}}).
 
@@ -1566,7 +1570,7 @@ The Member Server MUST verify that the new GroupContext carries the
 requirements from the ReInit proposal and preserves all previous
 requirements, and that the new suite meets them.  When adding
 `pq-mls`, it MUST verify that every participating server publishes
-a post-quantum signing key in its JWKS before accepting the Welcome.
+an `ML-DSA-65` signing key in its JWKS before accepting the Welcome.
 
 After joining the new group, a sending server MUST re-wrap the FK of
 every resource it shares with the group under the new group's Group Key
