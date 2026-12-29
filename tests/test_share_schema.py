@@ -173,6 +173,11 @@ class ShareSchemaTests(unittest.TestCase):
             with self.subTest(schema="StandaloneDiscovery", dialect=dialect.__name__, name=name):
                 self.assertEqual(validator.is_valid(value), expected)
 
+        discovery["capabilities"] = ["http-sig"]
+        discovery["criteria"] = ["must-use-pqc"]
+        self.check("Discovery", discovery)
+        self.assertTrue(validator.is_valid(discovery))
+
     def test_granular_protocol_permissions(self):
         for protocol in ("webdav", "webapp"):
             entry = deepcopy(self.protocols["multipleProtocols"][protocol])

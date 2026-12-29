@@ -945,6 +945,9 @@ components:
       description: >
         Decoded JOSE header for an IP access token. The algorithm MUST be
         asymmetric and match the signatory key advertised by the OCM Server.
+        ML-DSA-signed tokens use an RFC 9964 Algorithm Key Pair (AKP)
+        JWK. Key selection and signature checks cannot be expressed
+        by this header schema.
         Excluding none structurally does not verify algorithm suitability,
         signature validity, key provenance or trust.
       required: [typ, kid, alg]
@@ -962,6 +965,49 @@ components:
         typ: at+jwt
         alg: EdDSA
         kid: cloud.example.org#key1
+    MLDSAPublicJWK:
+      x-tags: [Security schemas]
+      type: object
+      description: >
+        Public RFC 9964 Algorithm Key Pair (AKP) JWK for OCM HTTP Message
+        Signatures and OCM-IP JWTs. Verification MUST decode pub and
+        check its length and suitability for alg; this schema checks
+        encoded lengths, not cryptographic validity or the signer's identity.
+      required: [kty, kid, alg, pub]
+      not:
+        required: [priv]
+      oneOf:
+        - properties:
+            alg:
+              enum: [ML-DSA-44]
+            pub:
+              minLength: 1750
+              maxLength: 1750
+        - properties:
+            alg:
+              enum: [ML-DSA-65]
+            pub:
+              minLength: 2603
+              maxLength: 2603
+        - properties:
+            alg:
+              enum: [ML-DSA-87]
+            pub:
+              minLength: 3456
+              maxLength: 3456
+      properties:
+        kty:
+          type: string
+          enum: [AKP]
+        kid:
+          type: string
+          minLength: 1
+        alg:
+          type: string
+          enum: [ML-DSA-44, ML-DSA-65, ML-DSA-87]
+        pub:
+          type: string
+          pattern: '^[A-Za-z0-9_-]+$'
     IPCommonClaims:
       x-tags: [IP schemas]
       type: object
@@ -1415,13 +1461,21 @@ components:
         criteria:
           type: array
           description: |
-            The criteria for accepting a Share Creation.
+            The criteria for accepting a Share Creation. `must-use-pqc`
+            requires post-quantum authentication when this server acts
+            as the OCM Receiving Server, and a post-quantum Key
+            Encapsulation Mechanism (KEM) and signature for applicable
+            OCM-MLS community shares. It does
+            not constrain this server's outgoing shares when acting as
+            a Sending Server. The Receiving Server enforces its policy
+            independently of Discovery.
             As all Receiving Servers should require the use of TLS in API calls,
             it is not necessary to expose that as a criterium.
           items:
             type: string
             enum:
               - must-use-http-sig
+              - must-use-pqc
               - must-exchange-token
               - denylist
               - allowlist
@@ -1435,7 +1489,8 @@ components:
           description: >
             Optional URL of a JWK Set document [RFC7517] containing the
             public keys this OCM Server uses for HTTP Message Signatures
-            [RFC9421]. The URL is discovered from this field; it is not a
+            [RFC9421], including RFC 9964 AKP JWKs (MLDSAPublicJWK)
+            when using ML-DSA. The URL is discovered from this field; it is not a
             fixed path in the OCM API. If the server advertises `http-sig`
             or signs Token Requests, `jwksUri` MUST be in its discovery
             response and MUST use https, though implementations MAY fall

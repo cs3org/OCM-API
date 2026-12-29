@@ -556,6 +556,12 @@ server, select the JWK whose `kid` exactly equals `keyid`,
 and verify the response signature before using a KeyPackage.  The
 response `keyid` is opaque and MUST NOT be used to identify the
 responding server.
+When requesting KeyPackages for a community receiving Shares under a
+`must-use-pqc` policy, the requester MUST reject a classical-signed
+response, even if the signer also publishes a post-quantum key.  The
+response's signed `Content-Digest` MUST use `sha-512`.  KeyPackage
+signatures and cipher suites MUST be checked separately from the
+response signature.
 
 In native client deployments, the user's device generates KeyPackages
 and publishes them to the home server, which exposes them at the same
@@ -579,6 +585,15 @@ rate-limit KeyPackage requests, so that an attacker cannot block a
 user's addition to groups by exhausting their KeyPackages.  KeyPackages
 carry a leaf node lifetime, and applications MUST define a maximum total
 lifetime they accept ([RFC9420] Section 7.2).
+
+Servers accepting community Shares under `must-use-pqc` MUST publish
+user and server KeyPackages for at least one supported cipher suite
+with a post-quantum Key Encapsulation Mechanism (KEM) and post-quantum
+signature.  For a PQ-required community, an admin MUST select a fresh
+KeyPackage for the chosen suite and verify its signature, credential
+identity, and suite before adding the leaf.  A last resort KeyPackage
+for a classical suite MUST NOT be substituted when PQ KeyPackages
+are exhausted.
 
 The `userId` fields defined in this document carry the user's full OCM
 Address, not the bare identifier that [OCM] calls `userID`; the full
@@ -770,6 +785,40 @@ capabilities advertised in the prospective members' KeyPackages
 ([RFC9420] Section 11).  Implementations of this document MUST support
 the mandatory-to-implement MLS cipher suite
 MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519 ([RFC9420] Section 17.1).
+
+## Post-Quantum MLS Cipher Suites {#pq-cipher-suites}
+
+The following MLS cipher suites from [ietf-mls-pq-ciphersuites] use
+KEMs defined in [ietf-hpke-pq]:
+
+[RFC Editor: The cipher suite identifiers below are provisional until
+registered in the MLS Cipher Suites registry.  Verify the assignments
+before publication.]
+
+- PQ confidentiality with a classical signature:
+  `MLS_128_MLKEM768X25519_AES256GCM_SHA384_Ed25519`.
+- Hybrid PQ confidentiality and PQ authentication:
+  `MLS_128_MLKEM768X25519_CHACHA20POLY1305_SHA384_MLDSA44`.
+- Pure PQ KEM and signature:
+  `MLS_192_MLKEM768_AES256GCM_SHA384_MLDSA65`.
+- Larger pure PQ KEM and signature:
+  `MLS_192_MLKEM1024_AES256GCM_SHA384_MLDSA87`.
+
+Implementations SHOULD support the hybrid ML-KEM-768 + X25519,
+ML-DSA-44 suite, and MAY support the pure PQ suites.  The suite with
+Ed25519 protects confidentiality against harvest-now-decrypt-later
+attacks but not authentication against an active quantum-capable
+attacker; it MUST NOT satisfy a `must-use-pqc` policy.  For a community
+receiving a Share at an OCM Receiving Server requiring `must-use-pqc`
+[OCM], the selected suite MUST contain both a post-quantum KEM
+component and a post-quantum signature component.  Hybrid KEMs
+qualify.  Each member and its home server MUST verify the actual suite
+and KeyPackage capabilities before creating, joining, or adding a
+member to that community.  They MUST reject a classical suite, an
+Ed25519-only signature suite, or an unsupported suite rather than
+downgrade.  Implementations retain the [RFC9420]
+mandatory-to-implement suite for use with communities that do not
+require PQC.
 
 ## Member Invitations (RECOMMENDED) {#member-invitations}
 
@@ -1460,6 +1509,33 @@ the re-wrapped FKs arrive, Member Servers retain the old group's last
 Group Key under the same retention rule as for an epoch change.
 Members SHOULD retain the resumption PSK of the old group's final epoch
 until the reinitialisation has completed ([RFC9420] Section 8.6).
+
+For migration from a classical to a PQ-required group, the ReInit
+proposal MUST select a suite with both a post-quantum KEM and a
+post-quantum signature ({{pq-cipher-suites}}).  Each member MUST check
+the new suite and its own fresh KeyPackage before accepting the
+reinitialisation Welcome.  The old group's final epoch and the new
+group's initial epoch belong to different MLS groups and MUST NOT
+be treated as a continuous epoch sequence.  A Receiving Server MUST
+complete the migration of communities for which it accepts Shares
+under `must-use-pqc` before enforcing that policy for those Shares;
+the policy does not require migrating groups to which it only sends
+Shares.
+
+Re-wrapping the existing FK does not protect it if the old
+classical key distribution can be decrypted by an observer, or if
+the same FK is available to a classical-only community.  Before serving
+new content as PQ-protected, the sending server MUST generate a new
+32-byte FK, re-encrypt the affected content and distribute the new FK
+wrapped under the new group and every other group still authorised for
+that resource.  It MUST withhold access to the affected content until
+the new ciphertext and wrapped keys are ready.  Before rotating, it
+MUST end any share of the same resource with a classical-only
+community; all groups sharing one resource use the same FK
+({{content-encryption-formats}}).  It MUST NOT distribute the new FK
+to a classical-only group or serve the new ciphertext under an old FK.
+Previously intercepted ciphertext and key distribution messages
+cannot be protected retroactively.
 
 # Encryption Model
 
@@ -2714,6 +2790,21 @@ another Admin Server or to the rejoin procedure ({{rejoin}}).
 
 ## Underlying Security Specifications
 
+Post-quantum confidentiality from an ML-KEM-containing suite protects
+new epochs against harvest-now-decrypt-later attacks, subject to the
+security of the selected hybrid KEM.  Post-quantum authentication also
+requires an ML-DSA signature suite and a trustworthy binding between
+each credential and its OCM Address.
+
+Fresh Updates and Commits continue to be necessary for forward
+secrecy and post-compromise security.  The size of KeyPackages and
+ratchet-trees, as well as signature verification cost rise
+substantially, so servers need bounded requests, rate limits and
+adequate reverse proxy header and message limits.
+
+TLS, PKI, Discovery and JWKS trust remain outside the OCM-level PQC
+requirement.
+
 This specification relies on the base Open Cloud Mesh protocol [OCM],
 the Messaging Layer Security protocol [RFC9420], the safe application
 interface and component model in [ietf-mls-extensions], HTTP Message
@@ -2916,6 +3007,16 @@ Work in Progress, Internet-Draft, draft-ietf-mls-virtual-clients-01.
 [ietf-mls-extensions] Robert, R.  "[The Messaging Layer Security (MLS)
 Extensions](https://datatracker.ietf.org/doc/html/draft-ietf-mls-extensions-11)",
 Work in Progress, Internet-Draft, draft-ietf-mls-extensions-11.
+
+[ietf-mls-pq-ciphersuites] Mahy, R. and Barnes, R. "[ML-KEM and Hybrid
+Cipher Suites for Messaging Layer Security (MLS)](
+https://datatracker.ietf.org/doc/draft-ietf-mls-pq-ciphersuites/)",
+Work in Progress, Internet-Draft, draft-ietf-mls-pq-ciphersuites-09.
+
+[ietf-hpke-pq] Barnes, R. and Connolly, D. "[Post-Quantum and
+Post-Quantum/Traditional Hybrid Algorithms for HPKE](
+https://datatracker.ietf.org/doc/draft-ietf-hpke-pq/)",
+Work in Progress, Internet-Draft, draft-ietf-hpke-pq-05.
 
 [RFC2119] Bradner, S.  "[Key words for use in RFCs to Indicate
 Requirement Levels](https://datatracker.ietf.org/doc/html/rfc2119)",

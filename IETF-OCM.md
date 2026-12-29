@@ -1160,13 +1160,17 @@ contain the following information about its OCM API:
   per supported protocol instead of containing the standard `name` and
   `options` properties.
 * OPTIONAL: criteria (array of string) - The criteria for accepting a
-  Share Creation.
+  Share Creation and, for `must-use-pqc`, OCM exchanges received in
+  the Receiving Server role.
   As all Receiving Servers SHOULD require the use of TLS in API
   calls, it is not necessary to expose that as a criterium.
   Example: `["must-use-http-sig"]`.  The array MAY include
   for instance:
   - `"must-use-http-sig"` - to indicate that API requests
   without http signatures will be rejected.
+  - `"must-use-pqc"` - to indicate that this server requires
+  post-quantum authentication when acting as a Receiving Server, as
+  specified in [Post-Quantum OCM Policy](#post-quantum-ocm-policy).
   - `"must-exchange-token"` - to indicate that when this OCM Server
   acts as Receiving Server, it requires an [RFC6749]-compliant token
   exchange for all inbound shares.  Shares that do not include
@@ -1261,6 +1265,32 @@ Notification](#notifications) establish the trust that later exchanges
 rely on, implementations SHOULD NOT use those features unless HTTP
 Message Signatures are available.
 
+## Post-Quantum OCM Policy
+
+An OCM Server requiring `must-use-pqc` when acting as a Receiving
+Server MUST advertise both `must-use-pqc` in `criteria` and `http-sig`
+in `capabilities`, and MUST publish its signing keys at `jwksUri` and
+support `ML-DSA-65`.
+It MUST reject OCM protocol requests from a Sending Server in that
+receiving role unless they carry a valid HTTP Message Signature made
+with an approved post-quantum signature algorithm, even for operations
+that otherwise permit unsigned requests.  An unsupported peer cannot
+use a classical signature or an unsigned request as a fallback.  A
+server without this policy MAY accept classical signatures according
+to the normal applicability rules.  Discovery and JWKS retrieval are
+public bootstrap operations, not authenticated OCM protocol requests.
+
+This criterion announces the Receiving Server's policy; the server
+MUST enforce its configured policy independently of what a peer has
+learned from Discovery.  The Receiving Server MUST use a post-quantum
+signature on any response required to be signed in that exchange, with
+a signed `sha-512` `Content-Digest` for responses carrying a body.
+Its policy does not constrain its own outgoing shares when it acts as
+a Sending Server; those exchanges are governed by the other party's
+receiving policy.
+The requirement does not impose requirements on TLS, PKI, or
+resource access protocols.
+
 ## Signing Requirements
 
 A signed request MUST cover at least the following Signature-Input
@@ -1290,6 +1320,9 @@ The `content-digest` component binds the request body to the signature,
 protecting it against modification in transit.  Its value MUST use a
 hash algorithm from the IANA "Hash Algorithms for HTTP Digest Fields"
 registry [IANA-DIGEST-ALG]; implementations MUST support `sha-256`.
+For requests subject to `must-use-pqc`, signers MUST use `sha-512` and
+verifiers MUST check it against the received body.  Other supported
+digests MAY also be present, subject to the verification rules below.
 
 A request signed in the context of OCM MUST carry the signature
 parameter `tag="ocm"` (see Section 2.3 of [RFC9421]).  Unlike the
@@ -1312,6 +1345,20 @@ an asymmetric signature algorithm registered in the IANA "JSON Web
 Signature and Encryption Algorithms" registry [RFC7518], and SHOULD
 be a fully-specified algorithm [RFC9864]; `Ed25519` ([RFC8032],
 [RFC9864]) is RECOMMENDED.
+
+For post-quantum signatures, implementations SHOULD support `ML-DSA-65`
+and MAY support `ML-DSA-44` and `ML-DSA-87` [RFC9964].  Their public
+JWKs use the Algorithm Key Pair (`AKP`) key type in `kty`, with `alg`
+set to the exact ML-DSA algorithm name, `pub` holding its
+base64url-encoded public key, and no `priv` parameter in a published
+JWK.  The corresponding HTTP Signature Algorithms [IANA-SIG-ALG] are
+`ml-dsa-44`, `ml-dsa-65`, and `ml-dsa-87`.
+Signers MAY publish classical and ML-DSA keys together in one JWKS for
+rollover.  Each `kid` MUST identify only one key in the signer's JWKS;
+verifiers MUST reject ambiguous `kid` values, incompatible key type
+or key size, unsupported algorithms, and signatures that do not verify
+under the selected key.  Key rollover MUST NOT weaken a receiving
+server's `must-use-pqc` policy.
 
 The signature algorithm is derived from the key material rather
 than declared by the message: signers and verifiers MUST determine
@@ -1344,6 +1391,10 @@ MUST reject the signature otherwise
 (see Section 7 of [RFC9421] on algorithm confusion and substitution
 attacks).  When the JWK algorithm has no counterpart in that
 registry, the `alg` signature parameter MUST be omitted.
+When `must-use-pqc` applies, the HTTP signature `alg` parameter MUST
+be present and name a registered post-quantum signature algorithm
+matching the JWK `alg`.  The presence of a PQ key in the JWKS does not
+make a signature made with a classical key acceptable.
 
 ## Verification Requirements
 
@@ -2906,6 +2957,20 @@ the values that MAY appear in the "encryption.scheme" field of a
 
 # Security Considerations
 
+## Post-Quantum Authentication
+
+The `must-use-pqc` criterion protects OCM-level authentication against
+an active quantum-capable attacker only when the signer's key is bound
+to the expected peer through a trusted JWKS and the verifier enforces
+the criterion.  Publishing both classical and PQ keys does not
+authorize a downgrade to a classical signature.  Discovery and JWKS
+retrieval rely on their existing trust model and on TLS and PKI;
+`must-use-pqc` does not make these dependencies post-quantum secure.
+ML-DSA signatures and their public keys are larger than classical
+ones.  Implementations need to accommodate larger Signature headers
+and JWKS documents at proxies and gateways, while limiting request
+sizes and verification work to resist denial of service.
+
 ## Threat Model
 
 The threat model follows the Internet threat model described in
@@ -3126,6 +3191,10 @@ https://datatracker.ietf.org/doc/html/rfc7518)", May 2015.
 [RFC8032] Josefsson, S., Liusvaara, I., "[Edwards-Curve Digital
 Signature Algorithm (EdDSA)](
 https://datatracker.ietf.org/doc/html/rfc8032)", January 2017.
+
+[RFC9964] "[ML-DSA for JSON Object Signing and Encryption (JOSE) and
+CBOR Object Signing and Encryption (COSE)](
+https://www.rfc-editor.org/rfc/rfc9964.html)", 2026.
 
 [RFC8126] Cotton, M., Leiba, B. and Narten, T. "[Guidelines for
 Writing an IANA Considerations Section in RFCs](
