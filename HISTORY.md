@@ -61,7 +61,7 @@ The Open Cloud Mesh initiative started in 2015 within the [GÉANT Association](h
 * Second [IETF WG interim meeting](https://datatracker.ietf.org/meeting/interim-2026-ocm-01/session/ocm) held in April 2026 to address issues with some parts of the specification and prepare the ground for a WG meeting at [IETF 126](https://www.ietf.org/meeting/126).
 * In preparation for the [WG meeting at IETF 126](https://datatracker.ietf.org/meeting/126/agenda#agenda-day-2026-07-21), **version 1.4** was [published](https://github.com/cs3org/OCM-API/blob/develop/CHANGELOG.md#140---2026-06-23---giuseppe-lo-presti-lopresticernch), which now includes two additional Internet-Drafts.
 * In July 2026 the first in-person [WG meeting](https://datatracker.ietf.org/meeting/126/session/ocm) took place at IETF 126 ([recording](https://youtu.be/63W3Ugt1nMo)).
-* In August 2026, **version 1.5** was [published](https://github.com/cs3org/OCM-API/blob/develop/CHANGELOG.md#150---2026-08-31---giuseppe-lo-presti-lopresticernch), marking the end of the funded SovereignTech project. Subsequently, the additional Internet-Drafts were also adopted by the IETF WG.
+* In August 2026, **version 1.5** was [published](https://github.com/cs3org/OCM-API/blob/develop/CHANGELOG.md#150---2026-08-31---giuseppe-lo-presti-lopresticernch), marking the end of the funded Sovereign Tech project. Subsequently, the additional Internet-Drafts were also adopted by the IETF WG.
 * The top-level domain [opencloudmesh.org](https://opencloudmesh.org) was resurrected to point to the CS3 community-hosted front page, refreshed on the occasion.
 * Session about federated sharing at the [Nextcloud conference 2026](https://nextcloud.com/conference-2026/#saturday-19), featuring the work done to align most of Nextcloud server to the latest OCM standard.
 
@@ -73,4 +73,5 @@ The Open Cloud Mesh initiative started in 2015 within the [GÉANT Association](h
   * At the [EOSC Symposium 2026](https://eosc.eu/symposium-2026), EFSS systems belonging to several EOSC Nodes demonstrated OCM-based federation capabilities in production.
   * The [18th SIG-CISS meeting](https://wiki.geant.org/spaces/CISS/pages/1603469354/18th+SIG-CISS+Meeting+in+collaboration+with+SIG-NGN) featured updates on the EOSC Federation and on the OCM spec status.
 * Fourth [IETF WG interim meeting](https://datatracker.ietf.org/meeting/interim-2026-ocm-03/session/ocm) in November 2026 to discuss the security review and plan for publication of the core spec. An extension of the Sovereign Tech funding was granted, to allow for quicker progress on the necessary work ahead of publication.
+* In December 2026, **version 1.6** was [published](https://github.com/cs3org/OCM-API/blob/develop/CHANGELOG.md#160---2026-12-29---giuseppe-lo-presti-lopresticernch) as part of the effort funded by the extended project.
 
