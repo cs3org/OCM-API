@@ -51,8 +51,10 @@ paths:
         example, an endpoint of `https://cloud.example.org/ocm` resolves this
         path to `https://cloud.example.org/ocm/mls/key-packages`.
         Supply exactly one of userId and serverId, together with senderDomain.
+        An optional cipherSuite selects only KeyPackages for that MLS suite.
         The request and successful response MUST use HTTP Message Signatures
-        according to that specification.
+        according to that specification. A request for a PQ-signed response
+        uses Accept-Signature covered by the request signature.
       parameters:
         - name: userId
           in: query
@@ -76,6 +78,24 @@ paths:
           schema:
             $ref: "#/components/schemas/OCMServerAddress"
           example: requester.example.org
+        - name: cipherSuite
+          in: query
+          required: false
+          description: >
+            MLS cipher suite name. Only KeyPackages for this suite may
+            be returned; unsupported or unavailable selections return 406.
+          schema:
+            type: string
+          example: MLS_128_MLKEM768X25519_CHACHA20POLY1305_SHA384_MLDSA44
+        - name: Accept-Signature
+          in: header
+          required: false
+          description: >
+            RFC 9421 request for a response signature, covered by the
+            request signature. A PQ-required community requests a
+            post-quantum algorithm; unsupported requests return 406.
+          schema:
+            type: string
       responses:
         "200":
           description: A signed response containing KeyPackages for the selected user or server.
@@ -116,6 +136,12 @@ paths:
                 $ref: "#/components/schemas/Error"
         "403":
           description: The verified sender is not permitted by local policy.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "406":
+          description: Requested cipher suite or response signature is unavailable.
           content:
             application/json:
               schema:
@@ -1463,12 +1489,9 @@ components:
           description: |
             The criteria for accepting a Share Creation. `must-use-pqc`
             requires post-quantum authentication when this server acts
-            as the OCM Receiving Server, and a post-quantum Key
-            Encapsulation Mechanism (KEM) and signature for applicable
-            OCM-MLS community shares. It does
-            not constrain this server's outgoing shares when acting as
-            a Sending Server. The Receiving Server enforces its policy
-            independently of Discovery.
+            as the OCM Receiving Server. This criterion does not
+            constrain this server's outgoing shares. The Receiving
+            Server enforces its policy independently of Discovery.
             As all Receiving Servers should require the use of TLS in API calls,
             it is not necessary to expose that as a criterium.
           items:

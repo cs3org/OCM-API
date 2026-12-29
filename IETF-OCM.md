@@ -1351,8 +1351,9 @@ and MAY support `ML-DSA-44` and `ML-DSA-87` [RFC9964].  Their public
 JWKs use the Algorithm Key Pair (`AKP`) key type in `kty`, with `alg`
 set to the exact ML-DSA algorithm name, `pub` holding its
 base64url-encoded public key, and no `priv` parameter in a published
-JWK.  The corresponding HTTP Signature Algorithms [IANA-SIG-ALG] are
-`ml-dsa-44`, `ml-dsa-65`, and `ml-dsa-87`.
+JWK.  The corresponding HTTP Signature Algorithms `ml-dsa-44`,
+`ml-dsa-65`, and `ml-dsa-87` are specified in [C2SP-HTTPSIG-PQ]
+and registered in [IANA-SIG-ALG].
 Signers MAY publish classical and ML-DSA keys together in one JWKS for
 rollover.  Each `kid` MUST identify only one key in the signer's JWKS;
 verifiers MUST reject ambiguous `kid` values, incompatible key type
@@ -3158,6 +3159,9 @@ https://www.iana.org/assignments/http-digest-hash-alg/http-digest-hash-alg.xhtml
 
 [IANA-SIG-ALG] IANA, "[HTTP Signature Algorithms](
 https://www.iana.org/assignments/http-message-signature/http-message-signature.xhtml#signature-algorithms)".
+
+[C2SP-HTTPSIG-PQ] C2SP, "[Post-Quantum Algorithms for HTTP Message
+Signatures, version 1.0.1](https://c2sp.org/httpsig-pq@v1.0.1)".
 
 [RFC2119] Bradner, S. "[Key words for use in RFCs to Indicate
 Requirement Levels](https://datatracker.ietf.org/doc/html/rfc2119)",

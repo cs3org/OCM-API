@@ -363,10 +363,16 @@ class MLSSchemaTests(unittest.TestCase):
         self.assertNotIn("/mls-key-packages", paths)
         key_packages = paths["/mls/key-packages"]["get"]
         parameters = {p["name"]: p for p in key_packages["parameters"]}
-        self.assertEqual(set(parameters), {"userId", "serverId", "senderDomain"})
+        self.assertEqual(set(parameters), {"userId", "serverId", "senderDomain",
+                                           "cipherSuite", "Accept-Signature"})
         self.assertTrue(parameters["senderDomain"]["required"])
         self.assertFalse(parameters["userId"]["required"])
         self.assertFalse(parameters["serverId"]["required"])
+        self.assertEqual(parameters["cipherSuite"]["in"], "query")
+        self.assertFalse(parameters["cipherSuite"]["required"])
+        self.assertEqual(parameters["Accept-Signature"]["in"], "header")
+        self.assertFalse(parameters["Accept-Signature"]["required"])
+        self.assertIn("406", key_packages["responses"])
         self.assertIn("exactly one of userId and serverId", key_packages["description"])
         for path, selector in (("/mls/ratchet-tree", "epoch"), ("/mls/commits", "from")):
             operation = paths[path]["get"]
