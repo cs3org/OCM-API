@@ -12,7 +12,7 @@
 ]>
 
 
-<rfc ipr="trust200902" docName="draft-ietf-ocm-integration-protocol-00" category="std" consensus="true" submissionType="IETF">
+<rfc ipr="trust200902" docName="draft-ietf-ocm-integration-protocol-01" category="std" consensus="true" submissionType="IETF">
   <front>
     <title>Open Cloud Mesh Integration Protocol</title>
 
@@ -38,7 +38,7 @@
       </address>
     </author>
 
-    <date year="2026" month="September" day="11"/>
+    <date year="2026" month="December" day="29"/>
 
     <area>Applications and Real-Time</area>
     
@@ -124,9 +124,9 @@ which decouples the two concerns.  An OCM Server delegates the serving
 of one or more access protocols to one or more Protocol Servers.  The
 OCM Server remains the single party that the rest of the federation
 interacts with: it performs OCM API Discovery, receives and sends Share
-Creation Notifications.  The Protocol Server serves the actual Resource
-access protocol, authorizing requests by independently verifying the
-access tokens issued by the OCM Server.</t>
+Creations.  The Protocol Server serves the actual Resource access
+protocol, authorizing requests by independently verifying the access
+tokens issued by the OCM Server.</t>
 
 <t>Two properties of [OCM] make this delegation possible without
 provisioning the Share's <spanx style="verb">sharedSecret</spanx> to the Protocol Server:</t>
@@ -136,9 +136,9 @@ provisioning the Share's <spanx style="verb">sharedSecret</spanx> to the Protoco
 the URL advertised in the <spanx style="verb">jwksUri</spanx> field of its OCM API Discovery
 response, and signs its server-to-server requests using HTTP Message
 Signatures [RFC9421].</t>
-  <t>The Code Flow lets the Receiving Server exchange the <spanx style="verb">sharedSecret</spanx>
-for an access token whose format [OCM] leaves entirely at the issuer's
-discretion.</t>
+  <t>The [RFC6749]-compliant Token Exchange lets the Receiving Server
+exchange the <spanx style="verb">sharedSecret</spanx> for an access token whose format [OCM]
+leaves entirely at the issuer's discretion.</t>
 </list></t>
 
 <t>OCM-IP uses that freedom: it requires the OCM Server to issue these
@@ -183,9 +183,9 @@ OCM Servers from different vendors.</t>
 shown here.</t>
 
 <t>This document reuses the following terms as defined in [OCM]:
-<em>Resource</em>, <em>Share</em>, <em>Share Creation Notification</em>, <em>Sending Server</em>,
-<em>Receiving Server</em>, <em>Sending Party</em>, <em>Receiving Party</em>, <em>OCM Address</em>,
-<em>OCM Server</em>, and <em>Code Flow</em>.</t>
+<em>Resource</em>, <em>Share</em>, <em>Share Creation</em>, <em>Sending Server</em>, <em>Receiving
+Server</em>, <em>Sending Party</em>, <em>Receiving Party</em>, <em>OCM Address</em>, <em>OCM
+Server</em>, and <em>Token Exchange</em>.</t>
 
 <t>In addition, we define:</t>
 
@@ -217,7 +217,7 @@ claim, and no back channel is used.</t>
 Protocol Server validates a presented credential by querying a token
 introspection endpoint [RFC7662] hosted by the OCM Server (or its
 delegated Token Server).  Defined for backwards compatibility with
-Receiving Servers that do not support the Code Flow.</t>
+Receiving Servers that do not support the Token Exchange.</t>
   <t><strong>ocm_ip Claim</strong> - A JWT claim, defined by this document, whose value
 is an object carrying the Share information a Protocol Server needs in
 order to serve a Share in Self-Contained Integration.</t>
@@ -270,8 +270,9 @@ platform that starts a computational session per Share) SHOULD use
 Provisioned Integration, since Self-Contained Integration provides no
 signal to release such resources.  Introspected Integration SHOULD be
 used only where it is needed, namely for Shares towards Receiving
-Servers that cannot perform the token exchange; where the Code Flow is
-available, the other two modes avoid the per-request coupling.</t>
+Servers that cannot perform the token exchange; where the Token
+Exchange is available, the other two modes avoid the per-request
+coupling.</t>
 
 </section>
 <section anchor="provisioned-integration-flow"><name>Provisioned Integration Flow</name>
@@ -295,7 +296,7 @@ available, the other two modes avoid the per-request coupling.</t>
     |            |              |             | 5. notify  |
     |            |              |             |----------->|
     |            | 6. Token Request           |            |
-    |            |    (Code Flow)             |            |
+    |            |    (Token Exchange)        |            |
     |            |<---------------------------|            |
     |            | 7. access_token (JWT)      |            |
     |            |--------------------------->|            |
@@ -318,20 +319,21 @@ channel to the Protocol Server responsible for (one or more of) the
 protocols offered in the Share.</t>
   <t>The Protocol Server verifies the request signature, stores the Share
 Record and acknowledges.</t>
-  <t>The OCM Server sends the Share Creation Notification to the Receiving
+  <t>The OCM Server sends the Share Creation to the Receiving
 Server, exactly as specified in [OCM].  The protocol endpoints
 advertised in the notification point (directly or via a reverse proxy)
 at the Protocol Server.</t>
   <t>The Receiving Server notifies the Receiving Party as usual.</t>
   <t>The Receiving Server exchanges the <spanx style="verb">sharedSecret</spanx> for an access token
-at the OCM Server's <spanx style="verb">tokenEndPoint</spanx>, using the Code Flow of [OCM].</t>
+at the OCM Server's <spanx style="verb">tokenEndPoint</spanx>, using the Token Exchange of
+[OCM].</t>
   <t>The OCM Server issues a signed JWT access token whose <spanx style="verb">client_id</spanx>
 claim equals the <spanx style="verb">providerId</spanx> of the Share provisioned in step 2.</t>
   <t>The Receiving Server (or the Receiving Party's user agent, depending
 on the access protocol) presents the access token to the Protocol
 Server.</t>
   <t>The Protocol Server verifies the token against the OCM Server's
-published keys, looks up the Share Record by (issuer domain,
+published keys, looks up the Share Record by (issuer server address,
 <spanx style="verb">client_id</spanx>), cross-checks the identities bound into the token, and
 serves the protocol-specific Resource access.</t>
 </list></t>
@@ -352,7 +354,7 @@ serves the protocol-specific Resource access.</t>
     |            |              |             | 3. notify  |
     |            |              |             |----------->|
     |            | 4. Token Request           |            |
-    |            |    (Code Flow)             |            |
+    |            |    (Token Exchange)        |            |
     |            |<---------------------------|            |
     |            | 5. access_token (JWT       |            |
     |            |    with ocm_ip claim)      |            |
@@ -403,12 +405,11 @@ each Share only when the first request for it arrives.</t>
     |            |              |    response              |
 ]]></artwork></figure>
 
-<t>The Share Creation Notification in step 2 is a legacy [OCM] share: it
-carries the <spanx style="verb">sharedSecret</spanx> and does not include <spanx style="verb">must-exchange-token</spanx>,
-because the Receiving Server cannot honor it.  The Protocol Server
-validates the presented credential by introspecting it at the OCM Server
-(steps 5 and 6) and authorizes the request from the introspection
-response.</t>
+<t>The Share Creation in step 2 is a legacy [OCM] share: it carries the
+<spanx style="verb">sharedSecret</spanx> and does not include <spanx style="verb">must-exchange-token</spanx>, because the
+Receiving Server cannot honor it.  The Protocol Server validates the
+presented credential by introspecting it at the OCM Server (steps 5 and
+6) and authorizes the request from the introspection response.</t>
 
 <t>Introspected Integration composes with Provisioned Integration for the
 same Share: in that case the introspection response identifies the
@@ -434,16 +435,14 @@ function: it is the party that ultimately accepts access tokens in
 exchange for Resource access.</t>
 </list></t>
 
-<t>Shares whose protocols are served by a Protocol Server MUST use the Code
-Flow of [OCM] unless the Share uses Introspected Integration: the OCM
-Server MUST include <spanx style="verb">must-exchange-token</spanx> in the requirements of every
-protocol entry that a Protocol Server serves in Provisioned or
-Self-Contained Integration.  A Protocol Server cannot validate a legacy
-<spanx style="verb">sharedSecret</spanx> on its own.  Introspected Integration allows the Protocol
-Server to receive that credential on the front channel and validate it
-through a per-request callback to the OCM Server.  After successful
-introspection, the Protocol Server may also use the credential as
-described in Security Considerations.</t>
+<t>For bearer access, the OCM Server MUST require the Token Exchange
+of [OCM] by including <spanx style="verb">must-exchange-token</spanx> in each protocol entry
+served by a Protocol Server, with one exception.  Where [OCM]
+permits legacy WebDAV access, a Protocol Server using Introspected
+Integration can validate the legacy credential through a callback
+to the OCM Server.  This exception also applies when Provisioned
+Integration handles the lifecycle of that Share and introspection
+handles credential validation.  See Secret Handling.</t>
 
 <section anchor="note-delegating-the-token-endpoint"><name>Note: Delegating the Token Endpoint</name>
 
@@ -458,20 +457,19 @@ of this document:</t>
 <t><list style="symbols">
   <t>The Token Server holds its own signing keypair, and the OCM Server
 publishes the public key in its own JWK Set, advertised via the
-<spanx style="verb">jwksUri</spanx> field of its Discovery response, under a <spanx style="verb">kid</spanx> in its own
-domain.  The <spanx style="verb">iss</spanx> and <spanx style="verb">kid</spanx> rules of this document
-(see Token Issuance by the OCM Server) are then satisfied without any
-private key leaving the Token Server, and token
-verification by Receiving Servers and Protocol Servers is unchanged.</t>
+<spanx style="verb">jwksUri</spanx> field of its Discovery response, under an opaque <spanx style="verb">kid</spanx>.
+The <spanx style="verb">iss</spanx> and <spanx style="verb">kid</spanx> rules of this document (see Token Issuance by the
+OCM Server) are then satisfied without any private key leaving the
+Token Server, and token verification by Receiving Servers and Protocol
+Servers is unchanged.</t>
   <t>The Token Server learns about Shares through a special case of the
 back channel: a share preparation request, by which the OCM Server sends
 the information needed for issuance (the parties, the <spanx style="verb">providerId</spanx> or
 the <spanx style="verb">ocm_ip</spanx> contents, the expiration) and receives in response a
-<spanx style="verb">sharedSecret</spanx> minted by the Token Server.  The OCM Server forwards that
-secret to the Receiving Server in the Share Creation Notification,
-without needing to retain it.  The code presented in the Code Flow is
-thereby validated by the very server that minted it, and the secret is
-never stored outside the Token Server.</t>
+<spanx style="verb">sharedSecret</spanx> minted by the Token Server.  The OCM Server forwards it
+to the Receiving Server in the Share Creation and need not retain it.
+The Receiving Server can present the secret to the same Token Server
+again to obtain a new access token.</t>
 </list></t>
 
 <t>In such a deployment the OCM Server is reduced to pure federation logic:
@@ -495,7 +493,7 @@ Sending Server serves the access protocols itself:</t>
 
 <t><list style="symbols">
   <t>The protocol endpoints advertised in OCM API Discovery and in Share
-Creation Notifications are ordinary URIs (or <spanx style="verb">host:port</spanx> addresses for
+Creations are ordinary URIs (or <spanx style="verb">host:port</spanx> addresses for
 SSH); whether they are served by the OCM Server, by a reverse proxy in
 front of a Protocol Server, or by a Protocol Server on a different
 hostname is invisible at the OCM layer.</t>
@@ -586,13 +584,10 @@ expose it, and an OCM Server never calls it for self-contained Shares.</t>
 testing setups only),</t>
   <t>MUST use the HTTP POST method with <spanx style="verb">application/json</spanx> as the
 <spanx style="verb">Content-Type</spanx> request header,</t>
-  <t>MUST be signed with an HTTP Message Signature [RFC9421] carrying the
-label <spanx style="verb">ocm</spanx>, following the same rules as server-to-server requests in
-[OCM]: the signature MUST cover at least <spanx style="verb">@method</spanx>, <spanx style="verb">@target-uri</spanx>,
-<spanx style="verb">content-digest</spanx>, <spanx style="verb">content-length</spanx> and <spanx style="verb">date</spanx>, MUST include the
-<spanx style="verb">created</spanx> parameter, and MUST be made with an asymmetric algorithm using
-a key advertised in the OCM Server's JWK Set, located via the <spanx style="verb">jwksUri</spanx>
-field of its Discovery response.</t>
+  <t>MUST use HTTP Message Signatures [RFC9421] with <spanx style="verb">tag="ocm"</spanx>, following
+the signing requirements of [OCM].  The signing key MUST be advertised
+in the OCM Server's JWK Set, located through the <spanx style="verb">jwksUri</spanx> in its
+Discovery response.</t>
 </list></t>
 
 <t>On receipt of an Integration API request, the Protocol Server:</t>
@@ -602,19 +597,22 @@ field of its Discovery response.</t>
 sender domain from the part after the last <spanx style="verb">@</spanx> sign.</t>
   <t>MUST verify that the sender domain is on its allowlist of paired OCM
 Servers, and reject the request with HTTP status 401 otherwise.</t>
-  <t>MUST verify the <spanx style="verb">ocm</spanx>-labeled signature against the JWKS of the
-sender domain, following the verification rules of [OCM] (single <spanx style="verb">ocm</spanx>
-label, required covered components, content-digest match [RFC9530],
-<spanx style="verb">created</spanx>
-within a freshness window, <spanx style="verb">keyid</spanx> domain equal to the sender domain),
-and reject the request with HTTP status 401 on any failure.</t>
+  <t>MUST locate the unique signature with <spanx style="verb">tag="ocm"</spanx> and verify it
+against the sender's JWK Set, discovered through its <spanx style="verb">jwksUri</spanx>, using
+the key whose <spanx style="verb">kid</spanx> equals <spanx style="verb">keyid</spanx>.  The rules of [OCM] apply, including
+covered components, content-digest matching and <spanx style="verb">created</spanx> freshness.
+Server identity MUST NOT be inferred from a label or key identifier.
+Reject the request with HTTP status 401 on any verification failure.</t>
 </list></t>
 
-<t>Note that, unlike the Share Creation Notification of [OCM], where the
-verification key is discovered from the <spanx style="verb">sender</spanx> field of an arbitrary
-remote server, the allowlist check in step 2 happens before any key
-fetching: a Protocol Server never fetches keys from, or processes
-payloads of, servers it is not paired with.</t>
+<t>Both 401 responses, and any 401 response to a Token Introspection
+request, MUST include the authentication challenge defined in [OCM].</t>
+
+<t>Note that, unlike the Share Creation of [OCM], where the verification
+key is discovered from the <spanx style="verb">sender</spanx> field of an arbitrary remote server,
+the allowlist check in step 2 happens before any key fetching: a
+Protocol Server never fetches keys from, or processes payloads of,
+servers it is not paired with.</t>
 
 <t>If the Protocol Server is deployed behind a TLS-terminating reverse
 proxy, it MUST reconstruct the <spanx style="verb">@target-uri</spanx> that the OCM Server signed
@@ -629,17 +627,17 @@ Request:</t>
 
 <t><list style="symbols">
   <t>to <spanx style="verb">{integrationAPI}/shares</spanx>,</t>
-  <t>before sending the corresponding Share Creation Notification to the
+  <t>before sending the corresponding Share Creation to the
 Receiving Server (see Lifecycle below),</t>
   <t>with a request body containing a JSON document as described below.</t>
 </list></t>
 
 <section anchor="fields"><name>Fields</name>
 
-<t>The request body is the Share Creation Notification object of [OCM] that
-the OCM Server intends to send to the Receiving Server, with one
-transformation applied: every <spanx style="verb">sharedSecret</spanx> field, in every protocol
-entry, MUST be removed.  The Integration API therefore never transfers a
+<t>The request body contains the fields listed below from the Share
+Creation object of [OCM] that the OCM Server intends to
+send to the Receiving Server.  Every <spanx style="verb">sharedSecret</spanx> field, in every
+protocol entry, MUST be removed.  The Integration API never transfers a
 <spanx style="verb">sharedSecret</spanx> to the Protocol Server.  Introspected Integration is
 different: a <spanx style="verb">sharedSecret</spanx> may reach the Protocol Server as a
 front-channel credential, independently of provisioning.</t>
@@ -648,7 +646,7 @@ front-channel credential, independently of provisioning.</t>
 
 <t><list style="symbols">
   <t>REQUIRED <spanx style="verb">sender</spanx> (string) - OCM Address of the user that creates the
-Share.  The domain part identifies the paired OCM Server and selects the
+Share.  The server part identifies the paired OCM Server and selects the
 verification keys, as described above.</t>
   <t>REQUIRED <spanx style="verb">owner</spanx> (string) - OCM Address of the user that owns the
 Resource.  Used for identity binding on the front channel.</t>
@@ -662,14 +660,15 @@ links the back channel to the front channel (see below).</t>
   <t>REQUIRED <spanx style="verb">protocol</spanx> (object) - as in [OCM], transformed as described
 above.  The protocol entries carry the protocol-specific information the
 Protocol Server needs to serve the Share (for example the <spanx style="verb">webdav</spanx>
-entry's <spanx style="verb">uri</spanx> and <spanx style="verb">permissions</spanx>, or the <spanx style="verb">webapp</spanx> entry's <spanx style="verb">viewMode</spanx>).</t>
+entry's <spanx style="verb">uri</spanx> and <spanx style="verb">permissions</spanx>, or the <spanx style="verb">webapp</spanx> entry's <spanx style="verb">permissions</spanx>
+and <spanx style="verb">targets</spanx>).</t>
   <t>OPTIONAL <spanx style="verb">name</spanx>, <spanx style="verb">description</spanx>, <spanx style="verb">ownerDisplayName</spanx>,
 <spanx style="verb">senderDisplayName</spanx>, <spanx style="verb">expiration</spanx> - as in [OCM]; informational, except
 <spanx style="verb">expiration</spanx>, which the Protocol Server SHOULD honor (see Lifecycle).</t>
 </list></t>
 
-<t>Additional fields from the Share Creation Notification MAY be present
-and MUST be ignored if not understood.</t>
+<t>Additional fields from the Share Creation MAY be present and MUST be
+ignored if not understood.</t>
 
 </section>
 <section anchor="the-providerid"><name>The providerId</name>
@@ -686,11 +685,11 @@ issues for this Share (via its <spanx style="verb">tokenEndPoint</spanx>) to exa
 document (see Token Issuance by the OCM Server) otherwise leaves at the
 OCM Server's discretion.</t>
   <t>The <spanx style="verb">providerId</spanx> is an identifier, not a credential: the Receiving
-Server learns it from the Share Creation Notification anyway.
-Possession of a <spanx style="verb">providerId</spanx> MUST NOT grant any access by itself; all
-front channel authorization derives from the verified access token.
-Consequently, the <spanx style="verb">providerId</spanx> does not need to be unguessable, and it
-MAY appear in URLs and logs.</t>
+Server learns it from the Share Creation anyway.  Possession of a
+<spanx style="verb">providerId</spanx> MUST NOT grant any access by itself; all front channel
+authorization derives from the verified access token.  Consequently, the
+<spanx style="verb">providerId</spanx> does not need to be unguessable, and it MAY appear in URLs
+and logs.</t>
 </list></t>
 
 </section>
@@ -709,9 +708,9 @@ object of [OCM].</t>
 <t>When the response contains a <spanx style="verb">protocol</spanx> object, the OCM Server SHOULD
 use its field values (for example, a per-share <spanx style="verb">uri</spanx> allocated by the
 Protocol Server) when constructing the corresponding protocol entries of
-the outbound Share Creation Notification, in place of statically
-configured values from the pairing.  This allows a Protocol Server to
-allocate endpoints dynamically, per Share.</t>
+the outbound Share Creation, in place of statically configured values
+from the pairing.  This allows a Protocol Server to allocate endpoints
+dynamically, per Share.</t>
 
 <t>Two restrictions apply to the response <spanx style="verb">protocol</spanx> object:</t>
 
@@ -751,15 +750,14 @@ Share.</t>
 </section>
 <section anchor="share-revocation-request"><name>Share Revocation Request</name>
 
-<t>When a Share is deleted, expires, is declined by the Receiving Party, or
-access is otherwise withdrawn, the OCM Server SHOULD send a Share
-Revocation Request:</t>
+<t>When a Share is deleted, expires, or access is otherwise withdrawn, the
+OCM Server SHOULD send a Share Revocation Request:</t>
 
 <t><list style="symbols">
   <t>to <spanx style="verb">{integrationAPI}/revoke</spanx>,</t>
   <t>with a request body containing a JSON document with the following
 fields:</t>
-  <t>REQUIRED <spanx style="verb">sender</spanx> (string) - an OCM Address whose domain part
+  <t>REQUIRED <spanx style="verb">sender</spanx> (string) - an OCM Address whose server part
 identifies the paired OCM Server, subject to the same allowlist and
 signature checks as all Integration API requests.</t>
   <t>REQUIRED <spanx style="verb">providerId</spanx> (string) - the <spanx style="verb">providerId</spanx> of the Share to
@@ -823,18 +821,21 @@ token; the endpoint MUST accept any credential that is valid for a Share
 at this OCM Server.</t>
 
 <t>The request MUST be made over TLS and MUST be signed with an HTTP
-Message Signature [RFC9421] carrying the label <spanx style="verb">ocm</spanx>, with the same
+Message Signature [RFC9421] carrying <spanx style="verb">tag="ocm"</spanx>, with the same
 covered components and <spanx style="verb">created</spanx> rules as Integration API requests.  The
 <spanx style="verb">keyid</spanx> MUST identify a key in the Protocol Server's own JWKS,
 published at the JWKS URL exchanged during pairing
 (<spanx style="verb">{protocolServerJwksUri}</spanx>) [RFC7517].
-The introspection endpoint MUST verify that the <spanx style="verb">keyid</spanx> domain belongs
-to a paired Protocol Server and MUST verify the signature against that
-domain's JWKS before evaluating the credential; unauthenticated or
-unpaired requests MUST be rejected without revealing whether the
-presented credential is valid.  This authentication requirement is what
-keeps the endpoint from acting as a credential-validity oracle (Section
-4 of [RFC7662]).</t>
+The introspection endpoint MUST select verification keys from trusted
+pairing records and verify the signature against a paired Protocol
+Server's JWK Set, unambiguously establishing the caller before
+evaluating the credential.  It MUST use that authenticated identity to
+select <spanx style="verb">client_id</spanx> or <spanx style="verb">ocm_ip</spanx> as specified below.  The opaque <spanx style="verb">keyid</spanx>
+selects a key in that set; it does not name a server or a JWKS URL.
+Unauthenticated, unpaired or ambiguously identified requests MUST be
+rejected without revealing whether the presented credential is valid.
+This authentication requirement is what keeps the endpoint from acting
+as a credential-validity oracle (Section 4 of [RFC7662]).</t>
 
 </section>
 <section anchor="response-2"><name>Response</name>
@@ -872,11 +873,11 @@ cached for more than a brief interval.</t>
 
 <section anchor="token-issuance-by-the-ocm-server"><name>Token Issuance by the OCM Server</name>
 
-<t>Token issuance follows the Code Flow of [OCM]: the Receiving Server
-exchanges the <spanx style="verb">sharedSecret</spanx> from the Share Creation Notification for an
-access token at the OCM Server's <spanx style="verb">tokenEndPoint</spanx>.  [OCM] treats the
-issued <spanx style="verb">access_token</spanx> as an opaque bearer credential and leaves its
-format at the issuer's discretion.  This document profiles that format.</t>
+<t>Token issuance follows the Token Exchange of [OCM]: the Receiving Server
+exchanges the <spanx style="verb">sharedSecret</spanx> from the Share Creation for an access token
+at the OCM Server's <spanx style="verb">tokenEndPoint</spanx>.  [OCM] treats the issued
+<spanx style="verb">access_token</spanx> as an opaque bearer credential and leaves its format at
+the issuer's discretion.  This document profiles that format.</t>
 
 <t>For every Share in Provisioned or Self-Contained Integration, the
 <spanx style="verb">access_token</spanx> MUST be a JWT conforming to the JWT Profile for OAuth 2.0
@@ -896,8 +897,9 @@ the following OCM-specific semantics, on which the Protocol Server
 relies:</t>
 
 <t><list style="symbols">
-  <t><spanx style="verb">iss</spanx> - the Sending Server identifier, derived from the scheme and
-authority of the signatory keyId.</t>
+  <t><spanx style="verb">iss</spanx> - an HTTPS issuer URL identifying the Sending Server.  Its
+authority is the Sending Server's OCM Server Address, independently
+of the signing key identifier.</t>
   <t><spanx style="verb">sub</spanx> - the Share owner on the Sending Server.</t>
   <t><spanx style="verb">aud</spanx> - the OCM principal authorized by the token, i.e. the
 <spanx style="verb">shareWith</spanx> value of the Share.  Per Section 4.1.3 of [RFC7519] the
@@ -974,6 +976,9 @@ understand MUST be ignored.</t>
 </section>
 <section anchor="token-verification-by-the-protocol-server"><name>Token Verification by the Protocol Server</name>
 
+<t>Here, <spanx style="verb">&lt;iss-server&gt;</spanx> is the authority of the <spanx style="verb">iss</spanx> URL: its host and
+optional port, used as an OCM Server Address as defined in [OCM].</t>
+
 <t>When a front-channel request presents a credential, the Protocol Server
 MUST authorize it as follows:</t>
 
@@ -987,7 +992,7 @@ instead: an <spanx style="verb">active</spanx> response supplies the fields (<sp
 <spanx style="verb">exp</spanx>, <spanx style="verb">client_id</spanx>, <spanx style="verb">ocm_ip</spanx>) used in steps 4 to 6, and steps 2 and 3
 are skipped; an inactive response means the request is rejected.</t>
   <t>Resolve the signing key: fetch (or use a cached copy of) the OCM
-Server's Discovery document at <spanx style="verb">https://&lt;iss-host&gt;/.well-known/ocm</spanx>,
+Server's Discovery document at <spanx style="verb">https://&lt;iss-server&gt;/.well-known/ocm</spanx>,
 read its <spanx style="verb">jwksUri</spanx> field, fetch the JWK Set from that URL, and select
 the key matching the token's <spanx style="verb">kid</spanx> header parameter.</t>
   <t>Verify the token signature and validity per [RFC9068]: the algorithm
@@ -996,14 +1001,14 @@ and the <spanx style="verb">exp</spanx> claim MUST be in the future.  The claims
 <spanx style="verb">aud</spanx>, <spanx style="verb">exp</spanx> and <spanx style="verb">client_id</spanx> MUST all be present.</t>
   <t>Determine the integration mode:
   <list style="symbols">
-      <t>If a Share Record exists for the pair (host part of <spanx style="verb">iss</spanx>,
+      <t>If a Share Record exists for the pair (server address from <spanx style="verb">iss</spanx>,
 <spanx style="verb">client_id</spanx> claim), the token is authorized against that record
 (Provisioned Integration).  Any <spanx style="verb">ocm_ip</spanx> claim in the token MUST be
 ignored.</t>
       <t>Otherwise, if the verified token carries an <spanx style="verb">ocm_ip</spanx> claim and the
-host part of <spanx style="verb">iss</spanx> is paired for Self-Contained Integration, or the
-introspection response carries an <spanx style="verb">ocm_ip</spanx> member, the credential is
-authorized against those claims.</t>
+server address from <spanx style="verb">iss</spanx> is paired for Self-Contained Integration,
+or the introspection response carries an <spanx style="verb">ocm_ip</spanx> member, the
+credential is authorized against those claims.</t>
       <t>Otherwise, reject the request.  Because Share Records only come
 into existence through signed back-channel requests from paired OCM
 Servers, the <spanx style="verb">ocm_ip</spanx> claim is only honored for paired issuers, and
@@ -1034,15 +1039,14 @@ Record are not sufficient: the token MUST also be bound to the
 identities stored in the record.  The Protocol Server MUST verify that:</t>
 
 <t><list style="symbols">
-  <t>the OCM Address formed as <spanx style="verb">&lt;sub&gt;@&lt;iss-host&gt;</spanx> equals the Share Record's
-<spanx style="verb">owner</spanx>, and</t>
+  <t>the OCM Address formed as <spanx style="verb">&lt;sub&gt;@&lt;iss-server&gt;</spanx> equals the Share
+Record's <spanx style="verb">owner</spanx>, and</t>
   <t>the <spanx style="verb">aud</spanx> claim equals the Share Record's <spanx style="verb">shareWith</spanx>.</t>
 </list></t>
 
-<t>Comparison of OCM Addresses SHOULD be performed after canonicalising the
-host part (lowercasing, removing any stray scheme prefix or trailing
-slash); the identifier part is opaque and MUST be compared byte for
-byte.</t>
+<t>OCM Addresses MUST be compared as defined in the Terms section of [OCM]:
+compare opaque identifiers byte for byte and complete server addresses
+after lowercasing.  Invalid server addresses MUST be rejected.</t>
 
 <t>These checks ensure that an access token can only be used for the exact
 Share it was issued for: a token legitimately issued to one Receiving
@@ -1055,12 +1059,12 @@ come from an introspection response that names a Share Record via
 <t>In Self-Contained Integration, and when serving from the <spanx style="verb">ocm_ip</spanx> member
 of an introspection response, there is no stored record to compare
 against: the credential itself is the authority, and the owner and the
-Receiving Party are read directly from <spanx style="verb">&lt;sub&gt;@&lt;iss-host&gt;</spanx> and <spanx style="verb">aud</spanx>.
+Receiving Party are read directly from <spanx style="verb">&lt;sub&gt;@&lt;iss-server&gt;</spanx> and <spanx style="verb">aud</spanx>.
 The cross-checks above therefore do not apply; what remains is to
 enforce the scope of the <spanx style="verb">ocm_ip</spanx> claim (protocol entries, permissions,
 expiration) and, where the protocol concerned authenticates the
 Receiving Party, to derive that identity from <spanx style="verb">aud</spanx> using the same
-canonicalisation rules.</t>
+address comparison rules.</t>
 
 </section>
 <section anchor="token-presentation-per-protocol"><name>Token Presentation per Protocol</name>
@@ -1075,9 +1079,9 @@ the token in the <spanx style="verb">Authorization: Bearer</spanx> header of its
 to the advertised <spanx style="verb">webdav</spanx> endpoint.</t>
   <t><spanx style="verb">webapp</spanx> - the Receiving Server delivers the token to the Receiving
 Party's user agent, which presents it to the advertised <spanx style="verb">webapp</spanx>
-endpoint via a form POST (<spanx style="verb">access_token</spanx> field), keeping the token out
-of URLs.  The Protocol Server typically responds by establishing a
-session (e.g. a cookie scoped to the application) and serving the
+endpoint via a form POST with <spanx style="verb">access_token</spanx> and
+<spanx style="verb">expired_session_redirect_uri</spanx>, keeping the token out of URLs.  The
+Protocol Server typically establishes a session and serves the
 application.</t>
   <t><spanx style="verb">ssh</spanx> - SSH access is authenticated with the recipient's public key
 per [OCM] rather than with a bearer token.  An SSH/SFTP Protocol Server
@@ -1097,17 +1101,20 @@ through which an <spanx style="verb">ocm_ip</spanx> claim could travel.</t>
 
 <t>In Provisioned Integration, the OCM Server MUST send the Share
 Provisioning Request, and receive a success response, before sending the
-Share Creation Notification to the Receiving Server.  If provisioning
-fails, the OCM Server MUST NOT create the Share: otherwise the Receiving
-Party would be notified of a Share whose Resource access cannot work.</t>
+Share Creation to the Receiving Server.  If provisioning fails, the OCM
+Server MUST NOT create the Share: otherwise the Receiving Party would be
+notified of a Share whose Resource access cannot work.</t>
 
 </section>
 <section anchor="revocation-and-expiration"><name>Revocation and Expiration</name>
 
 <t>The OCM Server SHOULD send a Share Revocation Request whenever a Share
-ends, whatever the cause: unshared by the Sending Party, declined by the
-Receiving Party (e.g. on receipt of a <spanx style="verb">SHARE_DECLINED</spanx> notification), or
+ends, whatever the cause: unshared by the Sending Party, expired, or
 administratively removed.</t>
+
+<t>Recipient decline and later acceptance follow Share Identity in [OCM],
+including local policy.  If provider policy ends the grant, normal
+revocation applies.</t>
 
 <t>Revocation is deliberately fire-and-forget: because it is idempotent on
 the Protocol Server side, the OCM Server MAY retry it at any time, and a
@@ -1138,8 +1145,8 @@ push.  The Share's lifecycle is enforced entirely at token issuance:</t>
 
 <t><list style="symbols">
   <t>The OCM Server MUST stop issuing tokens for a Share when it ends,
-whatever the cause: unshared by the Sending Party, declined by the
-Receiving Party, expired, or administratively removed.</t>
+whatever the cause: unshared by the Sending Party, expired, or
+administratively removed.</t>
   <t>Until the last issued token expires, the Protocol Server will continue
 to honor it.  Revocation latency is therefore bounded by the maximum
 token lifetime, which is why the issuance rules require short-lived
@@ -1209,18 +1216,18 @@ Server is trusted with token-signing authority and with the Share and
 identity information needed to issue credentials.</t>
 
 <t>Provisioned and Introspected Integration disclose the full Share
-Creation Notification payload to the Protocol Server with every
-<spanx style="verb">sharedSecret</spanx> removed.  Depending on the Share, this can include the
-sender, owner, Receiving Party, display names, Resource name and
-description, Resource and Share types, protocol endpoints, permissions,
-expiration, and extension metadata.  Provisioned Integration transfers
-this information over the signed back channel before Resource access
-and normally stores it as a Share Record.  Introspected Integration
-transfers it through the additional introspection exchange and permits
-the resulting response to be cached until its stated expiration.  In
-addition to the Share information returned by introspection, the
-Protocol Server receives the presented <spanx style="verb">sharedSecret</spanx> itself and may use
-or retain it as permitted under Secret Handling.</t>
+Creation payload to the Protocol Server with every <spanx style="verb">sharedSecret</spanx>
+removed.  Depending on the Share, this can include the sender, owner,
+Receiving Party, display names, Resource name and description, Resource
+and Share types, protocol endpoints, permissions, expiration, and
+extension metadata.  Provisioned Integration transfers this information
+over the signed back channel before Resource access and normally stores
+it as a Share Record.  Introspected Integration transfers it through the
+additional introspection exchange and permits the resulting response to
+be cached until its stated expiration.  In addition to the Share
+information returned by introspection, the Protocol Server receives the
+presented <spanx style="verb">sharedSecret</spanx> itself and may use or retain it as permitted
+under Secret Handling.</t>
 
 <t>Self-Contained Integration discloses slightly less information.  The
 JWT presented to the Protocol Server contains the <spanx style="verb">ocm_ip</spanx> claim with
@@ -1257,15 +1264,17 @@ therefore has different secret-handling requirements:</t>
   <t>The Integration API strips every <spanx style="verb">sharedSecret</spanx> from the provisioning
 payload, and the <spanx style="verb">ocm_ip</spanx> claim does not contain one.  A Protocol Server
 therefore receives no <spanx style="verb">sharedSecret</spanx> through either of those mechanisms.</t>
-  <t>In Introspected Integration, the Receiving Server may present a legacy
-<spanx style="verb">sharedSecret</spanx> on the front channel.  The Protocol Server MUST
-successfully introspect the credential before relying on it.</t>
-  <t>After successful introspection, the Protocol Server MAY use the
-presented <spanx style="verb">sharedSecret</spanx> to access another protocol entry of the same
-Share when this is necessary to serve the requested protocol.  For
-example, a web application Protocol Server may use it to access a WebDAV
-entry in the same multi-protocol Share, whether that entry is served by
-another Protocol Server or by the OCM Server.</t>
+  <t>In Introspected Integration, the Receiving Server may present a
+legacy <spanx style="verb">sharedSecret</spanx> only where [OCM] permits direct use of that
+credential.  The Protocol Server MUST successfully introspect it
+before relying on it.</t>
+  <t>After successful introspection, the Protocol Server MAY use that
+legacy credential for another protocol entry of the same Share only
+where [OCM] permits direct use of the credential for that entry and
+this is necessary to serve the requested protocol.  Introspection
+does not override <spanx style="verb">must-exchange-token</spanx>.  In particular, a Share
+that includes WebApp requires Token Exchange for WebApp and for
+WebDAV offered in the same Share.</t>
   <t>Such use MUST remain within the Resource, protocols, permissions, and
 parties identified by the successful introspection response.  The
 credential MUST NOT be used for another Share or retained beyond the
@@ -1290,12 +1299,12 @@ published through the OCM Server's JWKS.</t>
 <t>The Protocol Server does handle bearer access tokens on the front
 channel.  These MUST be treated as confidential, MUST NOT be placed in
 URLs, and SHOULD NOT be logged or persisted beyond their lifetime,
-consistent with the Code Flow considerations of [OCM].</t>
+consistent with the Token Exchange considerations of [OCM].</t>
 
 </section>
 <section anchor="legacy-shared-secret-access-requires-introspection"><name>Legacy Shared-Secret Access Requires Introspection</name>
 
-<t>Without the Code Flow, the only credential is the long-lived
+<t>Without the Token Exchange, the only credential is the long-lived
 <spanx style="verb">sharedSecret</spanx> itself, which the Receiving Server presents directly on
 the front channel.  The Protocol Server cannot validate it on its own.
 A Protocol Server MUST NOT accept a front-channel credential other than
@@ -1303,9 +1312,8 @@ a verifiable access token or a credential validated through Token
 Introspection, except for the SSH public-key mechanism of [OCM].</t>
 
 <t>Successful introspection authorizes the Protocol Server to rely on the
-credential until the <spanx style="verb">exp</spanx> horizon of the introspection response.  This
-includes using the credential for another protocol entry of the same
-Share as described under Secret Handling.</t>
+credential until the <spanx style="verb">exp</spanx> horizon of the introspection response,
+subject to the restrictions under Secret Handling.</t>
 
 <t>Introspected Integration therefore reintroduces, deliberately and only
 for compatibility, the per-request coupling to the OCM Server that the
@@ -1378,11 +1386,12 @@ Integration: the introspection response names the Share Record via
 </section>
 <section anchor="signature-and-token-verification-considerations"><name>Signature and Token Verification Considerations</name>
 
-<t>All the verification rules of [OCM] for HTTP Message Signatures apply to
-the back channel, in particular: exactly one <spanx style="verb">ocm</spanx>-labeled signature,
-required covered components, <spanx style="verb">created</spanx> freshness, <spanx style="verb">keyid</spanx> domain
-matching the sender domain, and rejection of symmetric algorithms.  Two
-considerations deserve emphasis in the Protocol Server context:</t>
+<t>The HTTP Message Signature rules of [OCM] apply to the back channel:
+exactly one signature with <spanx style="verb">tag="ocm"</spanx>, required covered components,
+<spanx style="verb">created</spanx> freshness, and an asymmetric key from the expected peer's
+JWK Set whose <spanx style="verb">kid</spanx> matches <spanx style="verb">keyid</spanx>.  Dictionary labels are arbitrary.
+An advertised JWKS or token endpoint may use another host; its URL does
+not change the peer's identity.  Two considerations deserve emphasis:</t>
 
 <t><list style="symbols">
   <t>Reverse proxies: when TLS terminates in front of the Protocol Server,
@@ -1390,10 +1399,10 @@ the internally observed URI differs from the signed <spanx style="verb">@target-
 Protocol Server MUST reconstruct the public URL for verification, and
 MUST only trust forwarding headers set by its own proxy.</t>
   <t>Issuer/key binding: on the front channel, the key used to verify a
-token MUST be fetched from the JWKS of the token's own <spanx style="verb">iss</spanx> host, and
-the Share Record lookup MUST use that same host.  An implementation that
-verifies against one domain's keys but looks up records under another's
-would allow cross-tenant confusion on multi-tenant Protocol Servers.</t>
+token MUST be fetched from the JWKS advertised by its issuer's OCM
+Server.  The Share Record lookup MUST use that same OCM Server Address.
+Using one server's keys with another's Share Records would allow
+cross-tenant confusion on a multi-tenant Protocol Server.</t>
 </list></t>
 
 </section>
@@ -1404,13 +1413,13 @@ keys, so unsolicited requests from arbitrary servers are rejected
 without outbound traffic.  Front-channel token verification does fetch
 JWKS documents from token-asserted issuers; implementations SHOULD
 rate-limit verification failures and SHOULD restrict JWKS fetching to
-the domains of paired OCM Servers, since no unpaired issuer's credential
-can ever be honored in any integration mode.  In Introspected
-Integration the Protocol Server additionally generates one introspection
-request per uncached front-channel credential; implementations SHOULD
-apply negative caching with a short lifetime so that a flood of invalid
-credentials does not translate into a flood of introspection traffic
-towards the OCM Server.</t>
+trusted destinations advertised by paired OCM Servers, since no unpaired
+issuer's credential can ever be honored in any integration mode.  In
+Introspected Integration the Protocol Server additionally generates one
+introspection request per uncached front-channel credential;
+implementations SHOULD apply negative caching with a short lifetime so
+that a flood of invalid credentials does not translate into a flood of
+introspection traffic towards the OCM Server.</t>
 
 </section>
 <section anchor="underlying-security-specifications"><name>Underlying Security Specifications</name>
@@ -1469,49 +1478,58 @@ version, name of work, or endorsement information.</t>
 
 <section anchor="normative-references"><name>Normative References</name>
 
-<t>[OCM] Lo Presti, G., de Jong, M.B., Baghbani, M. and Nordin, M.  "<eref target="https://datatracker.ietf.org/doc/draft-ietf-ocm-open-cloud-mesh/">Open
-Cloud Mesh</eref>", Work
+<t>[OCM] Lo Presti, G., de Jong, M.B., Baghbani, M. and Nordin, M.  "[Open
+Cloud Mesh](
+https://datatracker.ietf.org/doc/draft-ietf-ocm-open-cloud-mesh/)", Work
 in Progress.</t>
 
-<t>[RFC2119] Bradner, S. "<eref target="https://datatracker.ietf.org/doc/html/rfc2119">Key words for use in RFCs to Indicate
-Requirement Levels</eref>",
+<t>[RFC2119] Bradner, S. "[Key words for use in RFCs to Indicate
+Requirement Levels](https://datatracker.ietf.org/doc/html/rfc2119)",
 March 1997.</t>
 
-<t>[RFC7517] Jones, M., "<eref target="https://datatracker.ietf.org/doc/html/rfc7517">JSON Web Key (JWK)</eref>", May 2015.</t>
+<t>[RFC7517] Jones, M., "[JSON Web Key (JWK)](
+https://datatracker.ietf.org/doc/html/rfc7517)", May 2015.</t>
 
-<t>[RFC7519] Jones, M., Bradley, J., Sakimura, N., "<eref target="https://datatracker.ietf.org/doc/html/rfc7519">JSON Web Token
-(JWT)</eref>", May 2015.</t>
+<t>[RFC7519] Jones, M., Bradley, J., Sakimura, N., "[JSON Web Token
+(JWT)](https://datatracker.ietf.org/doc/html/rfc7519)", May 2015.</t>
 
-<t>[RFC7662] Richer, J. (ed), "<eref target="https://datatracker.ietf.org/doc/html/rfc7662">OAuth 2.0 Token Introspection</eref>", October 2015.</t>
+<t>[RFC7662] Richer, J. (ed), "[OAuth 2.0 Token Introspection](
+https://datatracker.ietf.org/doc/html/rfc7662)", October 2015.</t>
 
-<t>[RFC8174] Leiba, B. "<eref target="https://datatracker.ietf.org/html/rfc8174">Ambiguity of Uppercase vs Lowercase in RFC 2119
-Key Words</eref>", May 2017.</t>
+<t>[RFC8174] Leiba, B. "[Ambiguity of Uppercase vs Lowercase in RFC 2119
+Key Words](https://datatracker.ietf.org/html/rfc8174)", May 2017.</t>
 
-<t>[RFC9068] Bertocci, V., "<eref target="https://datatracker.ietf.org/doc/html/rfc9068">JSON Web Token (JWT) Profile for OAuth 2.0
-Access Tokens</eref>", October
+<t>[RFC8615] Nottingham, M. "[Well-Known Uniform Resource Identifiers
+(URIs)](https://datatracker.ietf.org/doc/html/rfc8615)", May 2019.</t>
+
+<t>[RFC9068] Bertocci, V., "[JSON Web Token (JWT) Profile for OAuth 2.0
+Access Tokens](https://datatracker.ietf.org/doc/html/rfc9068)", October
 2021.</t>
 
-<t>[RFC9421] Backman, A., Richer, J. and Sporny, M. "<eref target="https://tools.ietf.org/html/rfc9421">HTTP Message
-Signatures</eref>", February 2024.</t>
+<t>[RFC9421] Backman, A., Richer, J. and Sporny, M. "[HTTP Message
+Signatures](https://tools.ietf.org/html/rfc9421)", February 2024.</t>
 
-<t>[RFC9530] Polli, R., Marwood, D., "<eref target="https://datatracker.ietf.org/doc/html/rfc9530">Digest Fields</eref>", February 2024.</t>
+<t>[RFC9530] Polli, R., Marwood, D., "[Digest Fields](
+https://datatracker.ietf.org/doc/html/rfc9530)", February 2024.</t>
 
 </section>
 <section anchor="informative-references"><name>Informative References</name>
 
-<t>[RFC3552] Rescorla, E. and Korver, B.  "<eref target="https://datatracker.ietf.org/doc/html/rfc3552">Guidelines for Writing RFC Text
+<t>[RFC3552] Rescorla, E. and Korver, B.  "[Guidelines for Writing RFC Text
 on Security
-Considerations</eref>", BCP 72,
+Considerations](https://datatracker.ietf.org/doc/html/rfc3552)", BCP 72,
 July 2003.</t>
 
-<t>[RFC4918] Dusseault, L. M. "<eref target="https://datatracker.ietf.org/html/rfc4918/">HTTP Extensions for Web Distributed
-Authoring and Versioning</eref>",
+<t>[RFC4918] Dusseault, L. M. "[HTTP Extensions for Web Distributed
+Authoring and Versioning]( https://datatracker.ietf.org/html/rfc4918/)",
 June 2007.</t>
 
-<t>[RFC6749] Hardt, D. (ed), "<eref target="https://datatracker.ietf.org/html/rfc6749">The OAuth 2.0 Authorization Framework</eref>", October 2012.</t>
+<t>[RFC6749] Hardt, D. (ed), "[The OAuth 2.0 Authorization Framework](
+https://datatracker.ietf.org/html/rfc6749)", October 2012.</t>
 
 <t>[RFC8693] Jones, M., Nadalin, A., Campbell, B., Bradley, J. and
-Mortimore, C., "<eref target="https://datatracker.ietf.org/doc/html/rfc8693">OAuth 2.0 Token Exchange</eref>", January 2020.</t>
+Mortimore, C., "[OAuth 2.0 Token Exchange](
+https://datatracker.ietf.org/doc/html/rfc8693)", January 2020.</t>
 
 </section>
 </section>
@@ -1528,21 +1546,21 @@ Integration examples follow at the end.</t>
 <section anchor="share-provisioning-request-1"><name>Share Provisioning Request</name>
 
 <t>The OCM Server pushes the Share to the Protocol Server before notifying
-the Receiving Server.  The body is the Share Creation Notification with
-every <spanx style="verb">sharedSecret</spanx> removed (line breaks in the signature headers for
-display purposes only):</t>
+the Receiving Server.  The body is the Share Creation with every
+<spanx style="verb">sharedSecret</spanx> removed (line breaks in the signature headers for display
+purposes only):</t>
 
-<sourcecode type="http">
+<sourcecode type="http" anchor="ip-provisioning-request-example">
 POST /services/ocm/shares HTTP/1.1
 Host: hub.example.org
 Date: Wed, 10 Jun 2026 14:00:00 GMT
 Content-Type: application/json
-Content-Digest: sha-256=:hj3LWOIuryd4XbzFhoHa6YMUbhtzMdMT3e9Bxpu2Lm0=:
-Content-Length: 542
-"@signature-params": ("@method" "@target-uri" "content-digest" \
+Content-Digest: sha-256=:ENfuyyRU0yFW73E4NOx3EXuJJxPOa+crVo6dOfGH77o=:
+Content-Length: 669
+Signature-Input: ocm=("@method" "@target-uri" "content-digest" \
   "content-length");created=1781186400;\
   keyid="cloud.example.org#key1";alg="ed25519";tag="ocm"
-Signature: ocm=:[signature-value]:
+Signature: ocm=:\[signature-value\]:
 
 {
   "shareWith": "bob@receiver.example.org",
@@ -1556,14 +1574,17 @@ Signature: ocm=:[signature-value]:
     "name": "multi",
     "webdav": {
       "uri": "7c084226-d9a1-11e6-bf26-cec0c932ce01",
-      "permissions": [
+      "permissions": \[
         "read",
         "write"
-      ]
+      \],
+      "requirements": \["must-exchange-token"\]
     },
     "webapp": {
       "uri": "https://hub.example.org/services/ocm/open",
-      "viewMode": "write"
+      "targets": \["blank"\],
+      "permissions": \["write"\],
+      "requirements": \["must-exchange-token"\]
     }
   }
 }
@@ -1572,27 +1593,26 @@ Signature: ocm=:[signature-value]:
 <t>The Protocol Server stores the Share Record under (<spanx style="verb">cloud.example.org</spanx>,
 <spanx style="verb">7c084226-d9a1-11e6-bf26-cec0c932ce01</spanx>) and responds:</t>
 
-<figure type="http"><artwork><![CDATA[
+<sourcecode type="http" anchor="ip-provisioning-response-example">
 HTTP/1.1 201 Created
 Content-Type: application/json
 
 { "status": "stored" }
-]]></artwork></figure>
+</sourcecode>
 
-<t>The OCM Server then sends the Share Creation Notification to
-<spanx style="verb">receiver.example.org</spanx> per [OCM], with <spanx style="verb">must-exchange-token</spanx> in the
-protocol requirements and with the <spanx style="verb">webapp</spanx> entry pointing at the
-Protocol Server (and a fresh <spanx style="verb">sharedSecret</spanx>, which only the Receiving
-Server learns).</t>
+<t>The OCM Server then sends the Share Creation to <spanx style="verb">receiver.example.org</spanx>
+per [OCM], with <spanx style="verb">must-exchange-token</spanx> in the protocol requirements and
+with the <spanx style="verb">webapp</spanx> entry pointing at the Protocol Server (and a fresh
+<spanx style="verb">sharedSecret</spanx>, which only the Receiving Server learns).</t>
 
 </section>
 <section anchor="access-token"><name>Access Token</name>
 
-<t>When the Receiving Server performs the Code Flow at
+<t>When the Receiving Server performs the Token Exchange at
 <spanx style="verb">https://cloud.example.org/ocm/token</spanx>, the issued JWT carries the JOSE
 header:</t>
 
-<figure><sourcecode type="json"><![CDATA[
+<figure anchor="ip-access-token-header-example"><sourcecode type="json"><![CDATA[
 {
   "typ": "at+jwt",
   "alg": "EdDSA",
@@ -1602,7 +1622,7 @@ header:</t>
 
 <t>and the Claims Set:</t>
 
-<figure><sourcecode type="json"><![CDATA[
+<figure anchor="ip-provisioned-token-claims-example"><sourcecode type="json"><![CDATA[
 {
   "iss": "https://cloud.example.org",
   "sub": "alice",
@@ -1617,15 +1637,18 @@ header:</t>
 </section>
 <section anchor="front-channel-access"><name>Front-Channel Access</name>
 
-<t>Bob's user agent form-POSTs the token to the advertised <spanx style="verb">webapp</spanx>
-endpoint:</t>
+<t>Bob's user agent submits the form to the advertised <spanx style="verb">webapp</spanx> endpoint.
+The example abbreviates the access token.</t>
 
 <figure type="http"><artwork><![CDATA[
+NOTE: '\' line wrapping per RFC 8792
+
 POST /services/ocm/open HTTP/1.1
 Host: hub.example.org
 Content-Type: application/x-www-form-urlencoded
 
-access_token=eyJ0eXAiOiJhdCtqd3QiLCJhbGciOiJFZERTQSIs...
+access_token=eyJ0eXAiOiJhdCtqd3QiLCJhbGciOiJFZERTQSIs...&\
+  expired_session_redirect_uri=https%3A%2F%2Freceiver.example.org%2Fapp
 ]]></artwork></figure>
 
 <t>The Protocol Server verifies the JWT against the JWK Set advertised
@@ -1642,7 +1665,7 @@ starts (or resumes) the notebook session for the Share.</t>
 <t>When Alice unshares the notebook (body shown without the signature
 headers, which are as in the provisioning example):</t>
 
-<figure type="http"><artwork><![CDATA[
+<sourcecode type="http" anchor="ip-revocation-request-example">
 POST /services/ocm/revoke HTTP/1.1
 Host: hub.example.org
 Content-Type: application/json
@@ -1651,14 +1674,14 @@ Content-Type: application/json
   "sender": "alice@cloud.example.org",
   "providerId": "7c084226-d9a1-11e6-bf26-cec0c932ce01"
 }
-]]></artwork></figure>
+</sourcecode>
 
-<figure type="http"><artwork><![CDATA[
+<sourcecode type="http" anchor="ip-revocation-response-example">
 HTTP/1.1 200 OK
 Content-Type: application/json
 
 { "status": "revoked" }
-]]></artwork></figure>
+</sourcecode>
 
 <t>A repeated revocation for the same <spanx style="verb">providerId</spanx> returns <spanx style="verb">{ "status":
 "gone" }</spanx> with HTTP status 200.</t>
@@ -1671,12 +1694,12 @@ storage system, paired with <spanx style="verb">cloud.example.org</spanx> for Se
 Integration.  No provisioning takes place; the gateway exposes no
 Integration API and keeps no Share Records.  Alice shares a folder with
 Bob, and the OCM Server advertises a <spanx style="verb">webdav</spanx> endpoint at the gateway in
-the Share Creation Notification.</t>
+the Share Creation.</t>
 
-<t>When the Receiving Server performs the Code Flow at
+<t>When the Receiving Server performs the Token Exchange at
 <spanx style="verb">https://cloud.example.org/ocm/token</spanx>, the issued JWT carries:</t>
 
-<figure><sourcecode type="json"><![CDATA[
+<figure anchor="ip-self-contained-token-claims-example"><sourcecode type="json"><![CDATA[
 {
   "iss": "https://cloud.example.org",
   "sub": "alice",
@@ -1690,6 +1713,7 @@ the Share Creation Notification.</t>
     "resourceType": "folder",
     "name": "dataset-2026",
     "protocol": {
+      "name": "multi",
       "webdav": {
         "uri": "9b2e41d7-aa31-4a02-9f0d-3c5e8b7a6f10",
         "permissions": ["read"]
@@ -1699,10 +1723,10 @@ the Share Creation Notification.</t>
 }
 ]]></sourcecode></figure>
 
-<t>Note the short lifetime (300 seconds): the Receiving Server re-exchanges
-the <spanx style="verb">sharedSecret</spanx> at the <spanx style="verb">tokenEndPoint</spanx> for a fresh token before each
-expiry, per [OCM], and unsharing takes effect within at most that
-lifetime.</t>
+<t>The access token is valid for 300 seconds.  When it needs another
+access token, the Receiving Server sends a new signed Token Request
+to the <spanx style="verb">tokenEndPoint</spanx>, per [OCM].  Unsharing takes effect within
+at most that lifetime.</t>
 
 <t>The Receiving Server accesses the Resource directly:</t>
 
@@ -1725,7 +1749,7 @@ the PROPFIND read-only, scoped to the <spanx style="verb">uri</spanx> in the <sp
 
 <t><spanx style="verb">legacy.example.com</spanx> is a Receiving Server that does not support the
 <spanx style="verb">exchange-token</spanx> capability.  Alice shares the same kind of folder with
-Carol (<spanx style="verb">carol@legacy.example.com</spanx>).  The Share Creation Notification is
+Carol (<spanx style="verb">carol@legacy.example.com</spanx>).  The Share Creation is
 a legacy [OCM] share: the <spanx style="verb">webdav</spanx> entry points at <spanx style="verb">dav.example.org</spanx> and
 carries a <spanx style="verb">sharedSecret</spanx>, with no <spanx style="verb">must-exchange-token</spanx> requirement.
 <spanx style="verb">dav.example.org</spanx> is paired with <spanx style="verb">cloud.example.org</spanx> for Introspected
@@ -1746,15 +1770,15 @@ Depth: 1
 (signature headers as in the provisioning example, but signed by the
 gateway with keyid="dav.example.org#key1"):</t>
 
-<figure type="http"><artwork><![CDATA[
+<sourcecode type="http" anchor="ip-introspection-request-example">
 POST /ocm/introspect HTTP/1.1
 Host: cloud.example.org
 Content-Type: application/x-www-form-urlencoded
 
 token=shr-9wq4xkz7vmd2
-]]></artwork></figure>
+</sourcecode>
 
-<figure type="http"><artwork><![CDATA[
+<sourcecode type="http" anchor="ip-active-introspection-response-example">
 HTTP/1.1 200 OK
 Content-Type: application/json
 
@@ -1769,16 +1793,17 @@ Content-Type: application/json
     "resourceType": "folder",
     "name": "dataset-2026",
     "protocol": {
+      "name": "multi",
       "webdav": {
         "uri": "4f6a2c81-77b0-4c0e-9e64-1d2f3a5b6c7d",
-        "permissions": [
+        "permissions": \[
           "read"
-        ]
+        \]
       }
     }
   }
 }
-]]></artwork></figure>
+</sourcecode>
 
 <t>The gateway serves the PROPFIND read-only and MAY cache this response
 until <spanx style="verb">exp</spanx>.  When Alice unshares the folder, introspection starts
@@ -1818,7 +1843,8 @@ shall be removed when going to RFC last call.</t>
 <section anchor="acknowledgements"><name>Acknowledgements</name>
 
 <t>This protocol generalizes a working integration between Nextcloud and
-JupyterHub developed at SUNET, and builds directly on the Code Flow, JWT
+JupyterHub developed at SUNET, and builds directly on the Token
+Exchange, JWT
 access token, and HTTP Message Signature work in the Open Cloud Mesh
 specification.  Thanks to the OCM community for the discussions that
 shaped the webapp sharing design this document extends, and in
@@ -1826,7 +1852,11 @@ particular to Enrique Pérez Arnaud and Matthias Kraus who helped shape
 the format of this protocol.</t>
 
 <t>Work on this document has been funded by [Sovereign Tech Agency][sta]
-through the <eref target="https://www.sovereign.tech/programs/fund">Tech Fund</eref>, with a specific <eref target="https://www.sovereign.tech/tech/open-cloud-mesh">project</eref>.</t>
+through the [Tech Fund][sta-fund], with a specific [project][sta-ocm].</t>
+
+<t>[sta-ocm]: https://www.sovereign.tech/tech/open-cloud-mesh</t>
+
+<t>[sta-fund]: https://www.sovereign.tech/programs/fund</t>
 
 </section>
 
@@ -1845,510 +1875,519 @@ through the <eref target="https://www.sovereign.tech/programs/fund">Tech Fund</e
   </back>
 
 <!-- ##markdown-source:
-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
-pKlntnELg32GTEbpDbShpQjCMS+FZoth6qXhEZEVoDARPcWCgIf1ko2kXanO
-ehYQt5oS1LVNp7ni+iDk1KPDx/cnj0SDhPwSA0fehp0Y+Bc0Uye2CH4Pgt0t
-a/aFcZUecwpIu3lRhMjkGJyTWDC4UtuxQN9hHGNKfXUu2DPXzMNjyRpgUveR
-d3k7NB0pQ50b2ynJmjU8KyTIdipbBOfpZI7HaeZHSd6x6SAIeFgMS5Zsvq8v
-fV3JJ5cQ/BGvsg3QUPo6ohm1tgivuoJUGPvB1eOOPtPZK7S1KvT19SNpooTN
-Vb12SKCVNpusYUYGZeWQ9Gq/7wIS2kg4EcGsfKBoFBrrMZ4jJOGpoLPbGZji
-iECxLqzAFoTOXS1r02fzt4NzAebfO1qQkRGLZdV6Cjdmb2I5+VXLbDrZBRmC
-yowtAazC1nxFA8Jn24g3sRpmbHoROvwwQrCQKAMbVBqc+DbejtouYeH/iF53
-VOCClyA6A5irjCDADArT0igyhTHYUdefCjmFrkOCM/yOJOxg67yM9yWn59s1
-Tu75+feJqxEMwbXWXrStBDGAbpEcxkIdEjjNa03vCYJd8Egc1UbLGB915/wF
-kn9GaoQwctcE+uEViVJCFlCiKHDoGehksEaFsCfWrXTCdKxMDn+utZAJF/D6
-O1rWi9fx8yABIpd4i25g+WmCmnec3mXWZda8Z8nPY9uX7UK96HHwqmCGEUhx
-CS1g0AXC0oY4wWWbwPGs9cMDC8osgcn0OWf8nWWuIVH4FlOm11rNQ7lA5lOz
-eZ2hNVWyS+5xl1nuC6dj+6x15nqeup6s4KCtX7lskNxxTxKT0f5u+GeRkxSb
-Ypzgn+fS1yhn2kbN/lNQI+5c5JXPKMDb+TswLc+tjmTPa3+R7tDmRiMn59Jv
-XgNO3KJeZx45csh2iETdVcJDPlS0n8Z1xj1zhIVSHZWozs6/f/L++S/Pnj99
-9fLN82ezoOnTERcnLzdFVaAdjxqLJCAz4QVFmVwM5jJ1UZXjWaK9fAvt76TV
-8HU1xJydoBveX3xwZZsc4xfcoxctY3QjJXZghA+UbQ3SPZaNkkKkZY2MyOtc
-J1M6OnCQJwpGj3jTsrAsQLRvnkCu6yq0e9WJNpR6wCAWVfaqwY/GVr70nGhO
-KEquxUc181396F0AyRjK6egGjEuJvbwd/g/54MN9UYkVx+/HwGi+KIondASV
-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
-HHbCom5K2LnPeR7+XDPxwbckQb/bFYjy0LazP4HVS6lz2Lkf8i+dqSvrzpnQ
-er3FuuFI8AW+ffoueXiamh92Jb7E8V2ZuXuPTmBDPdu1bZ7tStBtr6beMj3X
-SjYZImyxZ06lGeH+k2r4v7C+gj8/HiY3Omv4cBT7MCrw4WFUetqof1nyPXi8
-HS6hFTmU0nJeXFDi/gLJ8lFFXre++nR8SCR2Tu1pf3Q3kLtvsiX2jObd/TTb
-bOc59vv5NhTJHFUEb6zABqfww+mQnHwuJtJt9iEOCMf6Q1bpNjwmdf9kSxWT
-X5InZ3BjwmqLUbUqGizpzikaKzDuFsMWl+1487QZ6eOp/ByHMdMcmJdKJELR
-9W7e+12fNaXZVVzHKkn0TOoHEWg5r+tPmI3s8CBZ2gTKcg+NIyIzdGlXD7L+
-pMQ44eEsw39/07/JUdJyjjZzIyDT8Nt6DpfN6/k3UsDQhNdhB6YwYxZXzgbh
-Kzvf7MsoXhWWSlIbo5CZHtMbEq4EmZaRchIJdRLBmm1GOkCDh7ef10tlC9rb
-vZbWYrCeRGp2k0MUYMkcrv5k8wguJqBhdMzFazmugL85hnF0ZswfWF8uEKyJ
-pYd/PMBjcfAnQyybd6QmqMUmHHdk9VA43TmZnpjvayTWjbaieQaW3xlIK5D/
-J8cJCBc8Lw+Sk3tnx8fwf8l3rz8YDXtg954zv67hzq8teLphVOQMt83k9P6D
-P56tf7376qe3L3fN1fLe/5j/9cW6/j578D9f/zhfd399vXz94W7+6Nsv293p
-q83xH8/sbV7l1UW3Pkvu3zs1B9/YCZpQi4/24Cw5PPhmk4M4Wx4kB17CA/6S
-MMyEYysHyf9lEvdhSfc9OHos2aQ/njz8+uTk6wf3jo8f4w8pn/THg95B+B18
-cXLwOCsv/niQL0/vg+l38LjL4C+Y5QOnlskl/uPZz27E1NzrIyzb33Aclvkb
-XuFg7PQcYF+NA/Ri8FcZHP+rtgANv72q5vydq0PFXzxcHH997/T0wWT5KDuZ
-nJzkDybzFfwJe+R48eju6SI/PuHrqJKUbjp83vlXnDm7/mfazAl/iVgM/tjv
-H4XfoFFlR00nED7FyfDekbIb9CP4kJlt7Y/gE1zY27wnXeRhoeDin+VjGmC2
-tD/D54HFkB/I3x/p3393Q4GdPjAUVUTRSQoPHzpsbjyfi/wS+Xnwcu+Rfzf4
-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
-7ofPfV41BXYKfvf//N9N/tfkSVNlPHPJ66yDG8HZ+nOT7VouE89LfDINgMmA
-CClkyQocYMEY3Fs8lf5gkA2SukCsbEOSn8+pihAH/iFfrJMnF1jf//FnkA0f
-jV/9+jN9/QIupC8neAtNH2W2AiH5GUaB9Uz8I1ANSNNj//vMInhAZU5bffS0
-g3vfof+J4JtyLT1s78VbhHZmm/YO/tSYyWRCpZbmfwOluaW83SsBAA==
+H4sIAAAAAAAAA+296XbbWJYu+P88BZZy3baURdKSPMsZuUKeIhwZHspyZNzu
+dC4TJEAJYRBgAaBlVlbm+/Rz9Iv1Hs8EQJZcdbtu9apYVRkhkgAOzrDHb397
+Op2arujK/CS59WaTV8nTst5myau8vUheVl1+3qRdUVfJ26bu6mVd3jJZvazS
+Nfw+a9JVNy3ybjWtl+tp4X493civp4dHZpnC53WzO0naLjOm2DQnSdds2+74
+8PDR4bFJmzw9SU43m7JY0tVtklZZ8i5Py+n7Yp2bT/nusm6yExpPU+Xd9Bk+
+2Zi2gx9+TMu6gtHs8hY+gHut4YfP378wJt12F3VzYpJkmhRVe5K8miWv4UZF
+BR8lCb/Eq2L5Kfc/rpvztCr+lUZykpz98vr5e/o8X6dFeZJ8Sqv6+3YLo5i1
+OX2xbYqT5KLrNu3J7dvLOstn7bou8Qdwq9trvL9xY/hhlvxcw2zmbVd4w/ih
+2Lb5ZpNHX4aDefr83Wt/LOdy0aysN3TN90uYn9nyYmBc/MVt/aUJZuVJen6x
+gAf585JeZEX4RTiYt3WV5U1yVm+bZe6Pao1Xfr+hr1v6FieiP6TgF8t6bYyZ
+TqdJuoBVTJewvO8v8uQ6WzLZf/P01fTl24Mky1dFlbfJRX0Je4guNt7F+LuD
+5CxvPsPAl/AD3bJ50m43m7rpiuo8aen7dgKfLS+StDVnZz/ePnvx/q375jJf
+JKnbsMmmTLtV3azhq7pJaFtOaVsmv+aLZ6d/NvbKrk42eYO/TewZaTf5slgV
+ywR2+acEbld0bbLIL9JyNTOG3w1m9RO8WNElm7pti0WZJ3CTJP9StDRo+JW8
+WIvPqFersk4z+wxjn4GvjNNL5wx+6Q/WjhLv/BkmvlhvynydVx3dP4WDacri
+/KK7zPF/5fdJd5F2yQXcpoQR1lW5g09yumKTNvAq9SpJYWk2Zb3De52YrGiX
+NVy5gzm+gOOfLOHY4ohwfj7hc9t2m1bLnARBW5xX8IqzJDmtdt0F/KfpTZ1d
+LBoTTsiqoNHg+HgNJjgZn4sMv4QVNelymbf8rs22wicksiNoej7n8SpPaMss
+cnrVPMM5huEanDi4x7qG97A7UpdC75yXbX55kTf5RNdvl9SwEWDrZcll0V3A
+nKxW8D1MdVuvukucFXx52A3um6JaNSmcju2y2za52xu67buLJs8TTw7DqLIc
+jnjK797CR/A8/HACP0suLwqYNFgs47ZPstm2F3CvM1oYeCJsVb4XbBZc1+gd
+eYpTWqU8M4t0+SlZwgxVefkYP87L1XRZV11aDD964EFFa/L1Is9wkuGn+CO+
+e8Jrppukw5vDyte8AwcGZ6o8z9qkokM35b0GG77juYWPi2pRb+E/T9++TOAW
+aYmDhr95JzQ17i9YIjMw7ngePqdlkcGt2wQlLCwXjBf2dQb/VaRla2Bx6u05
+7FEdvr0/vnNeZZsaPpokKJ7rBjcNyMQNzMiiKItux7vkXb7MC9rf9rDjq2c1
+vEynQkwekH/BdTj39knR8k7gcS9yOMc5z+8ZPD8UIzQNKIj0PY0+EU84HEaU
+zvFw8Ak4kKL6XJefafkmdKOszukbWhDcSXCMUtrkNawgHOrWjusERU/DBx3l
+Xb0gMdPitihglCTvtgUsJgnBpl4HbyADUTGAX8mu0QfAbWjnwDu8qBt+OMif
+tqaxyhQEN3t1+n8maVZvYIP457TD43u+w9chsSEHmlaqJwpw9yzLLd7W5DOQ
+ZrDM8AbwHjRMtIeSz0XKAjFLwOZBPQN3qrcd7QR4UTjAcDX+URYkHulJVtjK
+E2esR9dFBgLZmN+hzmzqbEsbDfZCpFE//AUu/vBX3hwi0VewbUWC2O0Cpgat
+HKxisdrBTLjFfwtifmcP4Q4EJEjPBe4tkEN0EOzBhdO6xn0jap8ET5aXxYKm
+rtxZPRLoKVIq242KIDopCclTkl7xSIpW5AlJafxJ0cgQ4HiD8ExLOwQdGuyu
+dgtb7V+2sLbwtHVapedw/QIENdygcdvH6RpWLDCD7148vfvo6OGHv05QtUwM
+bCtPcXgKHjSKvQ+s08vKaXCnINFM6O/obreB+5UwNKuVwUqAsRndACpD2H6G
+n8rL9w4AHSvcxi2dY3j1Zb3dlKRBcn/xy/ocRi2zjmIJpoRv7hk/9CM65sYa
+KbCJcbOcGPP7ASMiadcwOrgEjkNHxxj3NOgm0nF4piscoJ0bEyq+Cdy0yWE/
++tLMPoUHtc/WUYqfws9kpXh70zFHg87o37heNIYtXw77A7Z5vqjrT9a2O4Bp
+BIHdJutt2RV4W3gd460aTQxYTVkNpx2GqOJgYAVQrYPlntL34cs5iYa3P5MB
++m9jrZVRMxQnMXV2A7zmEixvOBhZDSY6SvyUxT4aSUm7q5ZsaLF+3LVdvp6h
++Q3nCJy9La2dszFuaJRPDOvMLPc3WXdZw4RX6Ja0ZNn5qgcEQn5OqpT2HYty
+AxvCt7V6mxrN3itsMVZZvqXToMNSyUPgCTAXm0CSkS7WQ+SOhVHZ1JIAPiGr
+nI36ll4DrYlnzsZtSDzlvEHAMsjEujJPxeyVsfVMClF8vIGGpJY1hPEsobNb
+/CvujAalWIviAYQF2KqwXBlLNbgrCO9QMRoyF1oyulngqUDhYeBWgNXakH7r
+ipwMetUaeOJZhcqi0T5UF0X0l7HWpz6Z3v9Wm8xZ3Z3lYCl18xETE6TI0Ywm
+KDBTSXmSuGn5ryVpTZYwP/36J/hlx7L5wb2jBzDWtCNR+cu7n0Gbf8Z3aZ2F
+Of/t8lP7S1PM4VDkJekNvHFvOQ3sCRBVbT6xzgkPgWXJtKunrW4vWYUtbq7k
+x/fgQcJxaUGGmjO4LMXj3vIIH909Pvrw15k55vekz+4/uPvow1+nqu675D2Z
+dc/FrEvKvOO9EVthRi0/frFwilGSwOkPLOnLi7olfxIMcF1ZU+Ypbj40XxtU
+zHIkaJc0sHToxMEdYVGdgQkyWSzSFXgiIG3obOBEFI3KDreEaDfh3fDzNjf+
+kGgVf/r1fYtCAgdGG4d3B3yMO4RkF77Nm1PY+snx7DA55f38nu/AE3t4n9Sy
+OBCBwcTDuNXavURmF/uZhiSBZ7Sh3X5RNNmURQQJpWXOPiHcsJKjJbYBv4Vx
+9hvopWWnu9+bgxolNTonsluSRdoW7bVdO55sFtykwdZ4QxEFLKyWIAxJD7/1
+XEDvRieqjxP03abiu9GmV5dl2E/U27Fca/LP9SfrN4LIq5sMDbehAz0x6UWe
+0hlLq10s1GYw1rPQbQyGG80guYqtkyomcCUrX/2GfiPKCZisDGwQVvm4sZZl
+WqxFVcTi+FOeb0adyfwLSD1ycnyn8rEJnRn2R9OmIX0AyqfIct/BpRHiBLz0
+vM/+64/7nnkKK2UdUOMc0OR6/qcIzPv3j0lgRoaImItoYOMXoYOKG5LOu3xL
+RjtqZNqjcE7Y3OqJK/VhQUQsUUfJ6PkmqFOWu0iIwRKDjcIbSBSvHq2e6wsm
+Nu5tOi0TWB3aGZ/RikJThI8XxQuH5lVPUt4aMkrt6Yi9BxbxujM9t79nRxXs
+2lAEif1gEJqrbYl/wGHA+QJxnFymNAPwH2C4wWMMGrxkKot2cRYzykA0hkm2
+wePFP6FJxduFlrFBh7tNQbSlfRs3EDAS7SK/b1vxhGYYlwSTwhMELVuszi8W
+E3iGruf7HGwijuSCaMUAJ2z/vVe/nL3fm/C/k9dv6L/fPf/nX16+e/4M//vs
+x9Off7b/wb8w8MebX36W7/G/3JVP37x69fz1M74YPk2ij8B/32MHZe/N2/cv
+37w+/XmPRYO/MnieeUXIvoNtSJ4rbhLQdOChkq3w5Onb5OiuoWNyfHQEGpqP
+zMOjB3fhv8EplZAHbX/+k5xiMNTztCHTHPbjMt2A64POZAqOJ+y/KkF3trdd
+yM8Rv6wuy/qS9hnOKo9sJfJR1faJ+ah78+Mk+UgS0f5HogYnfRK4l/iJPZjG
+faa/Isc6+JH7iGykLINj28qf7gY4Ex9Dw+WjnEoRvBhNlxchNfXxY3QKP35M
+pslpEGwWw7jvDhjnDuxjlGVig7/ol/ddpgM6PTpjrURfXKzOd0smrM3SLjQe
+NFCPI/cdIZD+NHLc+4FmJUMQ1SurDLK40zjMNomULxgJaYGBoWtqYCMamMf1
+Fq6FJbPjAZtkWq+mC7wMDazifCujBrm6wQHJUytP+LPj35eRFL3lCBPLNNJB
+FDSZBFEus96SE8PBrv0WDBoZGCwoqaEDHi5v1re+0/COzSPdC6wtg2lVAwql
+kelbmkNmCIwkrVoQW41K7yDePWACsP6G4wZzy/dlnZbyrPvDfwfLIX75zQYf
+G1pjg0cliEEDMS0ol1NvbOQzNTwO3hpgzWO8BKyttG3rZUGJh0b3fThu3Dh2
+q0SPhQ2PcSC6WBQ1vyPacs7Pg+/pbhMU+86pxD2MC0+ZQw5GaFomb15msvy+
+oeqdKDuk2AoO4/LehtXlvWk2o5Mja2R5JnDIVyRk+tZq0lHMCzToUpcfbden
+1na98RuYgcE24IuVgcHom7QT68TWy/XHYjM3ZMZONMvhJ2XQAEGVbgWWMzNv
+PtJxOzQdzILgPoCN3uzEoSIn6RqGKPin3VBoItkH6Q32vNGIUSZOMn99APbq
+M1GRKOdxHi5TNEG+PbUCzw/VGU8kT3zyFOddzrl1JyZWT9MLeOp9Iq43zNsW
+HBdySOrFbzAVYCA0zS4IlwQ7oi+HVTSZYdGECze+M/klXlDg9SlvFLsFYKIu
+Im0UnwENdYDWSYfTYxhjLc6LKiVxZWOcvQQSrJIV4JGpcYs2Liicc5o5O0Gp
+v8GCIJYnRU96QY+aRGgydgJcotaM+iE8a0/wdMWTxt6Mxh0m/egQzaqk4GJ1
+hcd2cA6DTREZG0YXgQzv02Z5AY4DhZTh798Fv36FzpAxYdCVd7uNvNpQNYES
+WMjVYbJQok1NXeZ+SLCr+YyFQVN0HeULP6toD1vRGbJ0yaZbjcU7YArwwFTo
+9pE24bR9Rn/TPicbEszLK9TIJJYiFMqlsOGyLPJKQ76xeIMNGM05h345Ya7n
+jPWnVSTGU/dWBos68Y52yxgI3Cq+LVdQmqvy1AKGj9UNJ4Eskknmewu+Bf+w
+LFb5crcscz/ziFnETUe3F9tE95qaCOxSS3jDGgg8KnbsDXk29Gw2xnUAYGLP
+dPKvUoI0//zSsXLiHPxJfCDiGE/ylRiPKkSjCtGP6/QkZ9FyHKfE68mLxhgv
+CuGu5lnHVCwJPk5wdXby065TtAgqmJZ87QRP0GW6aykLZVwWisY2dTF4yUpx
+viuvMo4BuJSgZNwMp2QOJhqQWdaclvCWERz4vAIBRZGnXLxPlIKkYnEvdMU6
+Z6P7Z90ZB3a5xu2AyTUCTua6un4k6GSGg06Rkk/GlbwGpVJzjZCU27kY4RiJ
+SZkx5T/X2NKU3miOnnwqj5Oz1NDp1kkZD2O5kJcIVt4IchbgtV52INStb9VG
+kWLN6yzt9b6v6gxi8sQMJtw4ZJx+rgsw/8xpb1UR56DviqYuTOaCVDbb93gz
+ugUMTS+ViYJDizsxH5IdBImDo0WOapSX1QiUsREoFikdAcfinKzcxQn7g0RC
+QaA6zIi8Rx2MWIlxiaQeCIojEtcpReNUIlI0zblKyajJoINZ5IaCZhoBQnlF
+WxBNNJTwiLCEr3AqWLxYnRmHYFq7UXEfKnKwH+h87NAQfDiMTRPhsficFiUG
+DyduQyTRhmD/zG0vhgQg7o7Mh5HJTV6U9aUx//jHP4w1C+Af7/DSP3aj4T/u
+rPl/mETAG0myHxoYB/g7/27RX3QZwUv/LfH+Cf6I/wx/KRcfzew73Pxi+OcH
+mDbM4N/44qn754/f9GT3/fFMNOS3XBxEXG56sQQ5vmnY0+n4FHz9yXdmyfHh
+0dDPv37xH4JH3/TJd3W2NbB6k4vhn9eIpVL0xk2ePB3/54/XevLYn/+W3Jsp
+xOvmFwfDGLr4/kx0d7BbrvfO+D/7oe99cO2L/zA6X9GqDz75wUzMy48sdvfB
+tz+45pP/Q5fq4azne1//YviHrNvgVa55cTB//xTM3jWe/Gim6XF+aHqOwJvu
+2sMOAu4//fqns8kN3rnEDNd2E7hnk+tezOYh6UZPh/0baTxKa1Vb8E0wHoqR
+c0zt5g6uEiRPxHdI7aeqLiQS6RtvaYujC/JO4l1biIinYhlSpP7nUNg8CmvC
+vdXhGgmDCsjF1hns+6mWenVAzpXLtRCY0GFpJBZ+ZzbobtFOKCSppcZsq4CY
+CceX/YR+kqhTTRmI5aeqvizz7Bzj1ndHZsO5ilY0y6v6FoedcLBIyRDHAgIG
+a4azzo6j3QIWaWn6QKLKl+kcytx3hn5DIN8UXTew7uiWX3YHZhi+PjP3ZsM4
+a35IHuN/eKOlGCjbpuXM3B+5XM3G9poIIZyqnl+G8C369nmVvcX3nE+8PHgE
+VqpXeA+7iR/0lo0Cd60tJKDo6QBIac4Rmo9FNqdtjG59AnsoLeVdXDZhrj4L
+74NNAH/hRNfxzDwcmaL9uhma3CgIyT6YbKY6CEToZjkIAQ3BO0WnT1EW5tE1
+Tk4oSeOlwfEEsKZ2QoKwJRi1nRQ5V+Cq7zOwS9OsKedzJ8ab8INJQgjY6fIi
+X37iURTk7RMqkEEvsA9qNz7Ouns4xn7RUw/9g+7GFc7af3sc/5t6HP8/soHv
+/K+0ge/+17SB7w3YwDcZNpmekiYjsf2fYkDf/69pQD/4zzSgSdwL8FeTLjc0
+oDdifsr6X/vJpN7jfzzrewXKQIO7+I70twWroV23zDddYgH9rrzUWQHmHuXV
+VK+GKYOJBHXl+r4F6EHJjTUrxO4bsepGsxBYICdQYULaUZIo2q6T5KIuuabR
+V+GSoSnztMF6qZWhRCz/wiLROMhcNG3nACcUW1dE6kxThcPxzf9Wvf+teu0f
++5LT8J2Hg+tc/F9Vb0cX3/2P0CT+5F334htqkntqbrwMcm/9X448Wa2UfXbM
+vtXcuOnevo/mBiVW/8mLaF9/2H6G+EZPvmJDXu/J/p+gt0MFeJOL6S3iNbvB
+xVqpFH3ltGckPJz6olpgOd8K66CtSslUT1uaKHbg13oL7AA06nrbdtMob4qY
+umWKuPUuqOAVaS8Zr4u6IgU1ojNdGprjUcNZaG8SGSo5kGLm6N09clfvH3Cg
+yYL/g0iVxS6Fa6OTTeDmEf1JmH0EuWiF+GBKbVULcCRdyxKdcGyJEoE8YSMP
+F3dcYwR9PKY6/BiE8jx7gXdE9yRMY2sso4c3qzLxlF7FdaIct8IKuIbbpg7f
+5SVXOV4UVMEdVY/67ARlupNYalNQvIyrDQZQR0mEOiLYTxRS8us7tX6PSiis
+HdZDIWFFgsEKgkWuZWsMaSaodjK/PbvMy3KKEcjqNhiKBAG74rFNviw2Cil6
+WX3GWg6sUtt0VL8vsrWdCLjH+8rXzV5BN6Vug2Lvr4yAq+NO/ZIwByy2QC3j
+gFonSVSI1+RqMG8Jt4tQDAn77KTmmcJSmfGDUVSKSegoqdOUI4xQTlxGic1F
+EUShZiAkwkV9iUFSXAqH/Ejh8OTI0oFAFgm3ItcAWKY6EbGQsNi1fSzd0+i1
+TIxV4QJmW4HzwLPgUCNeUTCWfq+ZqCCltWqj2SoqV33plxa46BZyTizATM8b
+a9FHwojKYmT3DcRSjYe1I+mmFYqDchZFhxSFWdela3Yck4tqDxx4hHz1Khf/
+ieF7vxLCQMtDQaGtcSeIlhAok75RH57KkWFfNJqXUbGRSnMfMTNYwIY0CJTI
+6KVOFAtkxw2npq254gPlLjpBntwNhqDME6Eso30KK+/A9IGYNHrVoHCcofeC
+e4vsux99sfg7POEg2Z9J2XQYNldgFFcD0R6nf1dTW8E2Yx0eHSBS3S4nITWO
+i7Yutx2XPhcxVuhW6wiZPGQyY8elctFmQlwxL5ccLKQgLRuqu7gFxw4Lm+DI
+E/wzoHaSwlkGSxFgb9PAXkZmhYkJzjyi4hxdgo/9ssB30pXtpmhQu6vobTtD
+q+cBrq2a8O8iHjXuZhyu8E2hBMNgx8RCJN2LGVd9TgLCVp/jePQ+UoI+8dcD
+9S6ZTcPV5rbK3Gr0iQhdBIZvUtAWyfwTKOwZrz1MJttc9KHUNMbvzKA/8QF0
+9nsA6QOuf8MD0sL+aikDpvXLCAaD1fmM849vibXhsmNNuB40V/QJawVxLhe7
+gbJP/G2PXQjLEzR+MxtaLAlxpAscmMKnrGigtEJasqEkMF4fYUrVzpIP4h3F
+tg7p4YmrfIpEMiUVDRtezq9gPBfHUHRi91VjFLlI9jAl1ZgwyFRjMahSvoCZ
+UTRSmMYwYGGOKDwbL42N7nVRedUR/mSJzvVeBMaqIGwTJ0RtJMrL4jrvgOQB
+sjehvQfPTWmr80YcMt8TH//YsgRUJhk8rf442XIgBo8F3TiFR10GqpWLBqW6
+3rGuxAtFXE62Em1DhCoRn03AP8cviRBErO6mwGbVs7wKMtyEj4k4d7R0xeep
+i6MBIhct9ZssRm/3KXCfSoNJhywZgJi67DhZkJrDJxVQBsDpiQNmayEuHvKc
+D6ljM+EdZF2Y4GCJu8bbPC50QEOejiKWVMHICXb6jnUBroNvxeOso4F0NdXY
+SK2DCXZub2NpyXBsoNsiZ0teaAKKMR4dvMfTusJXggFOfKIxZhkj70DOUe/R
+MtIe2xQNiaqGB8nJgt0a1nn1KcvyIEnsEzahWWy115VhaHxIj7ZE9rFFVFjq
+GRL7xH6awq9+efeypdT3HJX2CSKB55oLhrEhnP3s7McDgpuSK9JRaXNjrYBe
+idaETcwA74BWsiV5GjA/0UIesEuZLMPRGuEQEUrLNfVo0+Gke849uZOoRE57
+Hg3LGTFbvgpsoLCACy+IGPOmvLcgo5ASYzEQv0+eN02NJJF5t20qN3kDr93F
+6PBEIyct+HooMtoRsi9lWcoZ8r1EAYAcZ8vcGgqNO8bs8sAUVjUzGThwOyzK
+ErkImmK7NoWrPScKFjpdJ2zPSSaDjhVhSdAfrQkbznVpKn5FqtSbGuVyLjwB
+azDW8VKVGT7TgG8xJJ7FAFOww9oq/DcdkrC0Cb1JKj0l+W35u/oUfT44HfwD
+o7W06t0QMyT74LbMdpSFi40heLYLwzjtx3qnqxlRRYRctvIpX7tsjWRwiKzN
+2JF7HHLwroM4/kWuFePhS3vTid4JiQNJIdHBuFG9LpFvSqV5EGxa7DxCCH8F
+Ja4Hgy2xkpUBXd7hNK6AD+fDW0S5UoSRZZiJnirLM0Nj4QoQiV2HAjwjcf/I
+CejAyi2QZQ8MRaPZQg5DKqK/YFtd8qGo72ieebmJ8LDVlBscJKxORW+AsomO
+S4KK9KT63ZgnUl48xgCG9rfUU0f2jiql3hYQpcRjw1CXFMvheLmMAN9nSyIY
+eQAmxhEMyuozgR1KKBEtWDLAtUiSbkRpUrRC8duhad6yi/UmdjJPRO85lcb2
+rZhM8GxRfZEdwAZdAEbU2pa4OHC/PcADtRVqLjrN40UhHYEhW/aJ5f2i6r6R
+MsBkH3zWvBHDA8T7/G/eUOC6v885IHXADKOj8eCJRz5UDop+SdbjGE3/qTqX
+/Nuf2KO0D5dYPJ9ZIe80AiKg/RtFe7V41C5ezMJGH/INcaplznq0FPgdqkuJ
+UveWiANHnWgODE2NBPcpFotPY4+AeFPqS3C7ac/26TB4aLAzJX6GZdQmXlJL
+ysZwQhFtQlur/B72QSLCNSjM2Yg+SIDmgm0Lvq2TDVS2w0Ml42m8ApvZaK+3
+VyyPnSzCSAl9tGUMbVT3QzVv3H415nWtDLTisnEwTch/si3JEMGAIFNaqXQe
+IlR92gQQdsxzRTaWz3+XDPPfgR7PQlJbY88BA4RrsFFBQ01szDnpxZxHIzVi
+GH4L/Z/pB2Z8ZsHJFbjheIZMaMYFU4QDQVRV62an7he3thMz+Pakz0LMJ54s
+enYRlV7aYnEdAGjy3XqdY94FN9jk6jWz62SGhRYtkRuKzLyKst6GMlrJTZGq
+dAEzfSDhzVgoWPsVTWubaaS4RBpH7mQRSf36LmIS8E1jhI0qf4uO+QtHj6AQ
+mUYRUHzoFQLVi755ioC5bszvYpXDLx0LLclDBJXS8G4jug03XU9nhZXaZJ5c
+YR5Zum7JexUiCQM+JJh1tstKZhSmAuiQt4/Dc2zn/5BXYE6UftAAOQjgeIzJ
+aLIk1JChLUchkPc/nyX7IalZSybvSkkMKfRTotagDQxOV5dLRTW4Wht+/4OJ
+3l1cKf7x2zfwCRyEi1os57ln29/+ra2ruUSYzfwpB++m78F6mdtgDVIbIseh
+d/fryD5+WJeef7cHymVvPnGEX3TKdHN73prPxKrRJXcE7NSFCLWer2vj1FzC
+m9loaigXObI9IAmRrLLiUOWGPfpqbEkHi8m5XoYGu0mbVllLSTOrOLbi0dJk
+1hnHNFh+iSvs+SnuEsr6patOomcl2KjJ/Ps5TRWV09CjFV6pwbLwZkWrfTlG
+jBBjfUi2a4nDxR8wLS/tA+Qa2LbJ3cMjTudeFi0Xy9A4pI4aL91WBQb8rTbo
+bRGXfUWTLki/8vD91VWv21tgfB+7wFK8YUSRar0FJRakwGIOn2PygbeazTZo
+aggPik+ZavR5lqsQ+TvkzGTFOU7LOu2WF0riMRcOjDnSx7YXFSVM1Q/QjLMf
+ASwqsW8k0lamCxSNDadiFAsB3uC76y5IRb5WkLtYpUXJ7TaeYOQXf6Zbv1Wx
+uAs+5uDtAOrK2HNAb6EAGdLwW8y9dPpQEPNlmWMWuc/xR2ZaxxwGpL2KTz6X
+iI3Yu6WZeOXh/rsZmqfW3xv22EQnkM912iyKrknp9FNMh8tFJrRr3NEQxLDF
+E10g+WHV+jRa+ORVzouPvnafzojSFfiLvGXLDodGwUFQ3UsOSG7SHfa5wW04
+0SY7WmzvLG9caswfrAbDaxTLwgitZbfExfv5bIo0i8pYJPFLQ/HLCT5CvAw0
+SIiGjSft+y5tzvNuukWRaYWJn0niPin7xSyfTfzsIRhGBxz3+WwJQpwhGMam
+KNcqqRz8HascTDl0NnSDA5VimtG6QDA3ahdB0RLCYUACbofBIkMjNyN1DTu/
+5w7fJo+inaNKlB3QSugbH7SsGz44HAwfKtrr48NCIhPxX/ABDNAP9YQYJByu
+++nszWuP9NOn9xQYCWXnX+Cul5Dk0M2Eb4d+leCm1+u9liQBybsSe/lMSQP7
+g8lh0dQnfdarWnSZveekhePiPRwQpcUpuWFrNBn1MbE2AR7fzxQYGjI4+fA5
++rxeynG4bPQqboyida1TMAkb5zBTFCkj5GHceSpk4HV4i0nEcY962due4kjI
+Sm3b8Tg7J8C3bHcqH62Tg/uISqvOD5Jp4jGeqgtOVYGM0SMlxiYiV8KKacZP
+IXMkxOkNBDO4VUCZL7ls0AQaicv5gq1LTtMsGDe4PTcZNvy8lbMmzVmS5JdW
+09uqfRcFH9NBxppw2vDVf4XT+LUhRPm0mfn3PNXPtXuPTVtPfz5WKIWzEDTU
+Jyif+FRO1BazzDPEzuMCDgG4EqNfZVF9GvDa5NyEMQCSZRqB6U0hOxdj7xJe
+oPHUm1yjEgJ+zxKq93vlSeWYsb/tDG+7XnV0R/hgYqtTZRRVfV6PaNWSGLo5
+DgiESOVe5oss/Tw3JOEwd0e6l+xJijUy89CcLAe9AOyReWIv8H9m6ELW4u2c
+FkQ5o5M5ZhvhRnOeAAKY4Z900sAxAp9z95p+YkRqBB8id5TiO+b9TelNCQo1
+hrAZ/xqf1SmeMOEe4hBlj+bLnDqae5GEoZpyGleTR4Le0AAoshqBNUJpkGJF
+1hUhk9qurjPRmbIL5AAKPs0/kYWi66pPASYg5IATRAAdEkfBaj+2NNjsgJDX
+QSJb1er5NqW2U9oeoRsYRnyepY1cbr6W8vJFt6Z4MVPlS4ABSK6YUDIYh7x2
+AeSc0/RhpwIjZfErbVQmhwBxZOS9hXnqA8Yq86goROG9tmIj2WIlEyZl5tEk
+qo/bSHcNSRCbayDJvHc9cG5tIk1E+O4mCDv4/UN4uuI1wiZ8VkIzztzn+jwJ
+tYc6ioIPK7rRHQ7ux2WKfT7e1q1SihF9cTAA62dSSo+pk3lxFjvBYzwmTHYg
+zE3QfKMf3nWRWx/blCRPvbjmpLd0UaRT+gZU51sMKRGvF3fr4051lmgeXIqW
+5FlZn7dyRt+Jj0pBm3YroxhJv4hHm/WdZSRcItfXkD0ttq0N3btDytKGk4JW
+jvJNAg1FPfHme0wuvTcP5e6gjrL6JkMwWtlaEjpL/xq/UniKQvCodL9JHY0E
+P9H0zHaYyF81PW89fusVpP5o+dqeP8WyGkni6BCzg00nMSTImwjjH0PGRK99
+5SXFh7Ru6bCX1dPV9Ypc+HrbMY1DeGQYnovlIDgPuHqSKVby+FzHb7ywmyaJ
+SOpQcKAdSHFjrETZAx2vSrYDXau5CGd1cSsqhPZigQjjl1D+q2Fl16O3CMwL
+27ljLSs26EC1Q+FuSgOyCiRp0KNNYfqLMSIeDZbuP/OAzQEiWrSjxa6zgLsS
+L0i7mfZvABX04k8W0k/hPJ0fA0MobClDUP4cvhXIFIaXRhUXMIwsRK4LIaGs
+4OxgRAfi1GNFRuIZXX54l8d34qzxW23wU5yMDIzIzPlxIc1SH609MezPDrt9
+WJLBFlFRfWUPDTrsNlci5pBnMCViMBHy6gp2JkZJXWV0kFWCTzdpCWcywz6Z
+Pcphkdh8TnknCZFs4+iTRAiYIYlueYWZ0t4fKgxkvak7tQjPC4Eq+o0K0gTU
+KkEwNlTGkQ6Z7ByIT/01NUpkscAYwDR8bgeTRzg5F3Slo3z38BB0QC8lIIE/
+KsGgUI80d7RYURa2YNTQ09GnbOB9S3ZuZnTjI7mxC7zjnPDPJ+7HyFSVlkSL
+VVT0QHUxTC95YNEF+VdQDATAuHd4R4YwEKvscCGatCmwJWpFONPOD+K5sIMX
+/Os3oxAlZtnhmV63Y9KETUEhx1pLlCj/YY063DpZk14yisb0FFsYKuw/ejxQ
+yLTX82+I4/UtD+NZHlcGc0TKa1RCgSE2WGO+FqzBhksiHzx8u1tnokCye0nI
+k1JSiaO5z2tFNXqOTUB41dWG57OfoJPzMbZAw5zPpP+CFiP4Kzs5tuMHiSHe
+TL3YCPNByTbxu5I4tmCvPwktKmig0CbCIRBClNme+/TAJKUv05ZphCWWZEcy
+8Q4saS+Dxoe9WhERkgkp4gq/g54d7c2flftWWp6wsxwKapLLrR0WCtPKXAmz
+vL6Bbqw4Pwxbo4dQyqRD0y4gggfbDTb2FBZoCiM7zztVB70esITMVOPcVRXg
+ebu2oc9bEyx9tldT1VG4bmRKGceDD9tmvncOT9Vfd5TNwp8q0Jj4mmWzR+qC
+TIa0dXTLgRJmKfkzLgH2jxpgxba7lWeabKsfnr+3omlIks0Ngeh7Ag489AHF
+eyitlTxXyq6dcShM/FGEpdXsL4XOLVK7h2Y08HCJ0mnBkf5KLBucFqI6VxQT
+t28bSGFKwVeIdtGGgENFkNzqguqfh4s/ZWQjIDaC3460f6kbBOUQkV5sSdvy
+wYn464E9/Jg+Af94Mg6Km3wF+/ZS04wDJJA4xn5R5UliU7WR3J9wrMcrY9BI
+sWug4WV9HTtD0PpE49oEzRWbvpImq43fF1OjXb29fkFHSu04cKwpBZoreJc0
+X9Sbys2eotEej2eBOsuOL3Bu6i4Ck0b49CnszJTkjNcKnTPXKHKiwSqtYIig
+DzqaOBwLg+PiKg0lKHDJUFuDPNzAaFgSCwErw40MIYhi4TCIugxQg4ud3/KI
+HaDYtA2wSF+ml5eXKKrX021T5tWyzhA6IYYTRwbn2McWXr0jqe81j/H2jVeo
+4l7Zz7RoDFYliLtUYsXpSH8DsrwdkSfj6R+za6LHm7QY19JzzwG/4DulI8bG
+CjtJnFNNBcPnFX6Hmdph1JjvmvkNgXXlegitAKBl5y8AaVnDE3fYAOIlArZI
+zLrXScYZftx7VqA2ghNhGwtLoqTGeGAX3rJVx2cTc33spQo0sz8KKD/wsa5c
+8DkiqyXKjWnLEENj8RuMhQUhopBPrePwoEyh76WoJtsBMaoQ8DFO4A+tF8X5
+tt62sKH93oO86RFT0wgGweQYsXLxC7fxWLZ70EAUuA6eg1JeE5OUpafX9WP6
+qPoVIB6ecQIY8DGy5dy00EaTvd4SU6PLDlWVF/8l10LdEzlgvLQz80sVDBPn
+Q+YMf+jNjGe0W5yqJnkYu+YVfyP0JUXeAr/ob7i9mx7WGfMWRJimqM6MymO4
+p3IgERjLRZFLw02Z7AOmdHeuRksR97F/JlvwLgdorfw8UNGuVvp7P7LDyQW/
+68wImQ+D8uG324o4XyaGnWOaUTFOQ5EVi7bAQJ//bY9JrfZOzCot2/zvc+3R
+x1Vla+x0RJVZ9FwRfdEDbBBPbDd6jvjGZH/P+SFgdi/qGnysCu3uOZy8nOLq
+RBsAJjV4rfivdOu8yhZ/aUUa56ZchWFAK2DUG1i5MIEUQVwvTURDgemEh5OZ
+jLHrqYh5UBoTF1UU0UY/fiy/YI0T4VLkGux0tIUhl1fkSxlwQsk7I1WQds3f
+91YRM3dIHICdcSi9g3QyoiO53169MmApbbu8PdCOM/xyREBCQfV2oGETTYIn
+OiLvXiOgvpc/iasDi7D2TixHFHYUFY3Dnb93wsnLpni389sMhnWeFHCIekz2
+BsPIuxsMaBDoT1B8P8HK/gqGhgPqKpSIhdfuVOMMcaEOn6wINQNilpH5f/aU
+1ciA0NZZgpdFpmHdFtxFXCUKbzdKyfKqgwNr492yz1CQL/JdLYSisNFeUwDd
+u0+buN7WKIzpgTz3zsxNkwWY9ituU/0Zed7BVQt6N544MgIufZZK26tPpHXt
+9BccS2Px3ONzt8xbYRpW73U1xfxIZnaIev4avPOzxEHq8FZCTU6VpGbus/XO
+hRFHlK/wMHnyVUhUiXODQzSUFeyMvWOUu45jJJI7F+gBXy+sT5zht904/fIN
+DE2MlmNIPjh8Dwvu5z6jNR1aiYSwwfcen0B5fCrRJrqr49mhkWL49yyr2cI9
+vP/QlhD89ObsuSBKQ5jyvNtt5lY7GIYOtEzrMU+7f/rtUhgAg6tSwZA7R0TN
+WUWbB0sb1Xn1XWsx9my1wuciZcaK61PqBIcTTbx5Baswt8nftDxXkDtO45DL
+0BG7nmPECdOrncTd4pfRpDg4OijSqILKbvahNK0lFvJg9UOMCa6006XiAlSk
+vM5cYvsfC9hCvIBa20uHzcozdsvOsQmnNQdYsmknxQE+HzCqwQJfrch+JLnA
+MXvQixzQoJijG2GqEQtO8br8us78Uy6axuXuAealoNomdtR/5r08ceVpDouA
+NAUWgWbNGurrPmoowJQgdRjbVcS3NFV/8UzrPIlWy23qICnpkLHYLYTBId1O
+A2bhr275Hq0mJCJ4q5H18gt9/EqH37NdF2h0wqcNd2+lC8gCnFoxKzxcKA2V
+AtMG37S95gzspM7yfzLMM9hPipJ8ixFUNdJnR7M7zlC/d/SIQNC5IU22QVIh
+LVyAIRVEUiGwiKL1ORbsKioszAcpqV3K4YPgzrG1NfUNHGqQrAN1w3x4/9Ed
+rqDAHaL8SUiepL8+nh3bX99/cPcRSVK2KJRTkiRNCruFvDeih1puy7QxLUwu
+NT1mRSPmweWFRjjsW6kTSdlwv7DaYGE1m/VpJyBD/NdvXeGDDJ2UB2W0bcjb
+CErJGEcR3Tzhm5sXLvgSqy5PUVl+mj7AjSaByoiuzlopFowFhANrWChpr6Pr
+q+KLnjluZ0hGhMFkbakH4LLelhmLX3KegyJF24oFnN1Sa8k8Sz1IqkkGhzwc
+WP8tHWYEbxUap6UMUTRf47rdTpn3wmMvGxqu+H2Vf8EYwTJA0TkpHdRKocPR
+sAEZeBYRvlS6UfPQMRwMixwuiu1yyf7QFOcsEyvw+dM3r149f/3s+bPE9pwt
+tIrZqKeUiKckG9+StoEqniJxG5Hcb7GYDi1nB/zul4FQ2sdSXg6amrQSVE+m
+6EYQ6q5o8omwEFe1751JF1BJ1NFsS8vfibjga05Eu9a6sk3KGo1emRXx3y2P
+iPozF7AP8YcaGG23zWdFVFAj4PhIvKmWfjIV483DVTq42KSVkpUccvHJkX2g
+sCk9YTwkTgXtrL3YdlfvVS6sYpwYFhB787XOcQWKdt3f++OMBjDljtTAeh2m
+L5Vw1JacBK6y8ylkMUzZoG43aQNujc0Jgr6lQqrhq/15jbbtIqIcEiHCP8cv
+R6giuJqqxxe5F1olX5lr9Wnf9qrYQ7bTus11mXo5i7BsP0xcUBiRO2qQpcSG
+U6CGIwlCxN4+YjNICnBwPYTmi8F2BXpJM03FKLWqGJ8WzsXsiALlKkGgNYxD
+45K9xvZfpzGzZGETRrFdvY5nGCcWYBTjF8Vc4RiX8YgyydYR21HmCOyMsubG
+ZcI0+GIIOjJWKKH6LISKecWXRvGKLhbSw1+SfOF9LRRC1i9w4WjzVdzi/0fF
+MG2+2pa0y8v6/FzLd8l3Ka2h9S1lKVGpxTV/e806GXeBX4fhBx+jSyJgYHSW
+7NmIT/f1EIE2IPPniCh1yAkxP+aIXJn/ATbylIP/f7TlFM6r0ENP2x28khNy
+gTF9Tj5vvRFZiywQQgrE8ZC+2xFZxhH2OU3CajzNu9lWd+nXkqbsgFsHI2Hi
+Xok4MSWA1Ot60RniB2DsFIeIwf5pUq29pbfmtZHchaFsE+MIH/tV+X7OYiVX
+OpAfIYQ4jplWZn7RdRueT8t6xS4tt/DgRoIJDtfP1DCXgR0qGD8uVBrvmA0R
+9cQUIpS3JHBSUP43CYmyBxiyh2AbmEMD+XiCq23zA9bdR2aQUgFuUiC0P5An
+mBh1L/zmAXowDnhLSd13m9xFcXefJ40/Oab/vmOIMfJTsdkgsBjrPCpp9mFH
+tM5Ty6Fv4c6amyLaBgxxllIb5nnDJ1w0TiyWaNiliQRRl/Vm59jffW6hZz2k
+Bko9XveT27f9Q9drAIDSPc1CKgWtwuWB+EErCXzC3e1u4sSfpV2whAh+9oMj
+aBKTs4E0Io34cxz28TKnlRigKBo4wGK9QNaqaXmOguNibWw4EaMyygTkvg+H
+RfEo37fg+NnEqH7u+SDE1cCba4tjUygB6+FgoxneaC6OHniTLDWQ58WmIKkJ
+7DMLVeku+rxjJ9gw5fd4QtMrkXha/MVwZhGEtGY8RLxNz7c98DJViWQ9JWji
+GDkIa4ePxFvsj/jPSBh3ipUFkdFWeQ/QNC02h1FdQi/3phN87gRFGl5ga434
+SrXTUACED1ASwSRJRt/dER0ykG48Wk2tUBtdh6EuJUMj0fyMjCNMKg9OKVrN
+vIH6M9AnYPFcvaBvGrsyy3rNU1pRAR2W87MrwQJVIr9YphirPJkjjwkm0ZZl
+yv/dM8HpkcopibMpV3M4kYtPTK/7D13FlEswi9uyswtiy2Ym3rzxwPA224rM
+Mv8B2luDxAPcll9wIrVuAqqk9sNvmSyyX4u97wcfDqjX8Jmt1VWZDUZs3biQ
+eGT47oZiK6goh52XurG7hCaP9XpYHrKP8FJjzfEZFwfP/Arfg4nN01kjsFip
+NLGMLpY6wYWM/bojiVJbCe1JPLdhO87uWXfQBkXkoNMQduaioLAlhgxwOVMM
+DWBAyTv2gxzA++yOtv380MeuKyn2sZZsiPIe/Prm7ctp2+3KPOatbQ/YxxgP
++k+8GgDSHuyhOEoJVc5fyZ8SYEU1bcvujQaVyHkjswZ/6qIrimRGFQk3dpT0
+9IGHYu6BnbHYyOSUlKC3KhhsnLa1FE/gcnDfQ93iT3iLE+P8KIGogjNCfZs6
+Telz6zp87XYFO6kgMGgk1BkokOsccDmy11+ZSyNdlRJVGo9TZ/qMVlxxIfOi
+Br6r55//ATTvH78PnQuvqbb/JrjXmVmCxdTvJWVm3erehYm70CULZkQYr2PJ
+3S5C5FzaKM+A9T/wbu/hELcqcYLeT3JR35XFYt2ODyD9B5vvWEdguYscvbnh
+2iRwQPJmmbaC8q1kmaMfj2z71hZ45CCjG0WPhTltiv+QOF/kfDLVAKEAoTje
+BRcxSIwLfoHIBxEjfvWe/AAD2JVfD82hEbwzfy6AAAHe0siRm8DTqaFxBC7D
+ZzCwJV8pACXuheQ1NiIWfXvuKGQVe3o46TbjT7+IGvbIp1oZQ4kIr18pEfGg
+hhZoWAw+d7RbxFwOt+qVxmGS2DPcuJnEVRn3lLIwaE5LrYvjxQotFsPEWMMj
+IgNAQTF6gKXQAdZLtq0St530XFNuhhW7+Y4LIYiK9RoT4PuTc6JxTDHnhk67
+jY0xvjPo804kH/wmRN6U1ewa4zo95lyVdhyjIJbJMYIoAWvwrDZj0cj9OAw2
+8XW5YO1cOxSfxaxPbx9ANNuhCZkwpl34AtPO2TQ8LyTDuE+V7lSjhjAvVdHi
+4iKE1w/gvGXLQYodYEEsQtX8WF/6qpJPLxVrRHTXNnZEmd6I99WaIrzyCsux
+vHsV+599g4VGXaH7rx+xqkfokd9LCtTSep02TKOhhCqSEe73wSCYKg8fkct8
+rGgUGv4xnkMksbOgA90J2OKIvLE+rYA1hGdfTWvtUOOBQOzgXCT8947RZWTE
+Ylq1nsaNabVYWt5qmRApPSdLUCnLJaZV2AK/aED4bBuapx5PKdteVAogLKIh
+Cgk0p2Axso9SefYR/psO6sct0TFKQxrfCGS6dqR1EJh4r5jepkks+JmEoZbG
+ccCh0eJdz/xj5EB7gZN4dvajV/gZQp+tYWhbG2JE3+JUjAfkSODsXmjOUcoS
+BHGltBenFT7s9tkLZF6N1AYhAL+Se4D1IL4PWSoJoMARZyiXwdIjwtZYD9IJ
+z7HqR/y5lrgmXHPt713RWANNrsL2W2qnsLQ0AU0BTnCWdqm15FnS89iuSsCh
+HvQIkFUMwwikZoiWMGjEYTldnJAy6tfyrPUDAktKdnVN+jlndKHlEiKx9wbz
+uF81kIfSk0xpZ03KoTVVBlXqfIVbVzhKnE7tcwiaQdbAniDgIG1QX47kni6V
+avyxUrKF6jbciE8iFyhWuQw0WOSGm0jlzJupKAQKWcRtorxCKMWsO28GZuK5
+VYLsV9243JrsmJwL9HnaOX2Mipt5/sjd2iK0dlsJ+/sQtYJWhhO6FjTjuqgK
+ZBJCDVLuLKUgVsRq19MsB+1Qsd3NAITUtThlPSbjts6XxztmHOaNa3Q3NWz1
+nbeMFA+lDxNmTYQxUwxjIl2yfCCHdIGcBSW7XCrocpBRDeyJbVNcaIMu5UGo
+qyH28wQd9/7mB+e3yTHiwe2H0aBGx1OiDUY4ZtlAIWVlKUYpxAqv/4nuKQsk
+vTk4LBTt3hH/WzYLyyHtUSi49LoKzWV1u7n+AsNeVPetfgJaaHnmud2cKpV8
+jQ/95rv68b4AbjKUF9JNHReae9lI/B/y2ocbvhIJkt9Zg7dtFPcTIorKhFTi
+U3U61+mXYr1d27l4HOXJltSR4jLdtcYnrUj23RYpd0LIhZSeTGXhSjiFL4Ui
+QBTycSnssqDWqvjWWbpOGW6dyrQH0KRKFOrUEndxdxWQU4oY8blnYU7ZoSR+
+BIeJaf3quolKJjpR1g8j3mzrayJYVLCkWkGtXKxXYkjMFS0wtPo0ENCUXpMa
+GffmZrNtLyJYgevZikgbdkEwNtoV3I5Op1yBJkMto1lJ4daTWRqYH54SOJ4k
+Rs3/MjH6++QXKioYnHxH0jEkgy6LsrRpSrSivT7q73o1KOJgindHIsENXY6B
+CeOXtgcPbhD+oa0aYDNI+xd7GDFjeyQnFk6FrNquD3zvRbg8DPeEpcHCqvnQ
+saZgtSHC0I7PGx13qtBKN16bbwH+ZB7jVHRfTkx2eS5NU0aMG8b/+R+8QgzV
+weMBImsOSvhQIUsQi6yapCbp2cG8GBvbxd5olWWnOAgjpdSB2QLtYhpctIws
+rsgy04okis/sGE7rin72TNJZ5QWHhvxjWwnrTnBg6RTFHAGg80+U/DDgzrNZ
+jlC9TXB+tmXtp5Mo4EpF7amtyiPKEK7VO5MFBulnuCcm+UAUY2xrLnOSJPFw
+HKeVW83M8OmJzgzHzLVOTGIfjjPeOLD5VXW0uPel5OyqHiJOowykixQp4Pen
+btl+8o+b2r16LFrvXFhmFmI9bzsULcLO6oWGe0bneH8SBm0y9QvcYu1kiUEl
+yKF59nova8H0Uj11y13TRmC3goijEgM8jaUkaPgTvE0ZFDThiJqKGDm9X/gQ
+W0P58jv37h1rkKWCfa6amZv6EKZ7w0x0QTOOl/KdANGNrwa4W6x6Dh6lxySu
+cXZfaFbKtcUOW1iDq5ZwXJfY/9ZwGtfcAlyRWRQBFL1oghiaeMSFoE2ic0j2
+NdrNpG6LWGUxxH6VLhm2i0vPtikeM20W55XKwP739iK/GAGlGOmLQVK0eHDr
+eVhArRt3uc6ZeWrfUroT2PNDqqC11xTVqkmZDlHYvOptpwk240UoC1usbUsB
+TzG23YEFzOxbvKakG2jKybZrcRpQ3TZ1qeOFJVhvK+2z4HPbYuUpt5tFXxYt
++4mE4rHUAz7vSMQVK/gbVhs/rrEMhdHTMOuYQcLF+PlsMtZZZhL1keJcTVTE
+HogLcadscDUXesUIcw6HNJgh6xOwunKTFU0dvTTtizyyo+ump/V5CrGBE1Zc
+68TaPqIYokMaqBy3ar+Gj2o/2+1ijdyFStZmgtw94s6H8Gsth6Rs2XzrTH3k
+xAN3CJeH5oXbsqsfpZFkRlGvUTLgYSQjBZQCdbd2hV6psh9MojyFkNV5DOwv
+oz5HhP7+IrrYVX25+wUl95Ne2j6MsNOusAEJPghh2Zgx2jhSrZaUbE8UCdiM
+M5AELBIVA9peFBvqRdVnty/c2Qy46zycB7eOmrDRazwrnNNxDJKdSNRZtm4D
+lyMwtVfHPNgSq2gDAdMrxdIRMskYfoX9IsnOZHPFyk/UixxUJS0RvJzmQnQh
+jCxE218Jd8MAaABjTyKpb/rzyHFZ/HKqYDiHC00rL3ArjjSsfOFiLr2m9p3w
+BgWGgwn6aeJdR21DLJEtazHrYVHKuB2GtG4ZaSXBw+V5jlD5rnXFM9qoXmMA
+276kYHYsv16Q6dUmnDOb9HNDGVO1c/5w4sJ0zLhBnaYs6bv7mpKbwreHPUwn
+A725o5V2ERA+f6JCqIqiSzEszC7LsO1ke3LQS3oLZ2x/eA+tZAPMEjONg4/s
+WGOgDEFAmJ9sDSNxQ8F0VWcPN6SCjCmtXzB+cUdo52q9Dm166geqUE+0+JkW
+xrZSwkbuYp27KnvymDJvLmmENuxjA+29iga/2XYwqmFPWuLQnC5xnCc9llxK
+1Kp2R2+WvE8C6vN82ranjApP+NLkR7imZBq6q/rxyWGC9y6L8ws05LhlYSDi
+MCGEar/XqLxXfuK3sIlC/7ZsNqbXnkQkFO/83r0+lBV9LwGaS1xe9zVZ+tK2
+wRVdUP06A0Et0ZEGFPCk8oGNjGZuFeKBB/AuDFRzTV7GCOdYS18x39IhuQ1L
+lMxgh0etrLbTqAR7+OYhm1tPBaUM9GExxwALrMyyJhCD3L3K71hsBQlLDlK5
+dJCNBlKQxeXdWqW09yvPC/vorUaddl4kZYnummHieQ7hiwJwgSOlpmcsAFOD
+O0Yl3JzLZrfpanj4Bhw+VzMWphgTz8hSpYjYLUsoQU0MKXTSPeZhCiDBpjzZ
+HXaIF16RhKiyV/nMOYZaMorGndewPP0MG17ZFJWGcmmlXZZP69UKZnVMSHtJ
+fInmUzjGBSgdy+sVm1ASQxzPIIyJH/8Tgc7x49l4jMYbS/BaQ52DXQ7bF8xB
+vBkDqStmkyOJ3GNCaSUsTBADml6UR5+lKMRW61/tABBylaUJB0VxBwpsC/u+
+5tVOozjFUomOQ4HaN1WumOr0c11kVpE1QVbR4ta+vfmVqXI8aczZzC1VhUp4
+iERrRGhLT205bBgqdxuWezVPL+Tdg8JuG+aOGefQxNy0gzaW1zzTb/QmJptL
+ocf1yVr7ojVqWDuM5muc43HvYfVrVfemWUwJCS/Shq2pMkTlBsbIX15VYTqI
+BkENbbvbmBHmwoohaEQByGAGPQ6M0WAdv+LYTkAdN5iRorQCJ7LRFvZND2T+
+XOhk2GrngoAtp3TU3IXXsVgw+6W0dabPEsoUO7VGbAfA2KROhTgCpsFcbxry
++CEkg/nGvHWpXjfRo7ALmzuJRMydExScJzxEdnehodugwzdHR9tWf3MObM6G
+oKNYsD62kSApuQSENTrdbPSotDHBEb6C/IQxV40RdFJNp86iUt104YqdYRhk
+qwQqogoFdsy7UWGTVjsPuORaIevx9EloeWwvRPRl3pYMCnUs2FS3gKyzGqv4
+IGWoyhHLU9SWKHIsau1KttIdw0pLHPB2g/Gzp5KEyrgWS7rwYvU139tOfwo7
+43L09egw9FuHMPTQNl7pV/5zp+9tQ12sCd6u5oR6Ob3wkcf+iJPG3RSKTvvp
+JFz0yn11fKrzorOJQcbdEBNAI/40vgDoQ2W9ZIEt5UfMiBq4az3YFSz/MEVp
+ayNwYet3Fg5hvQDcBAxK0/avtRtZWgtW/UyIVLtcYyADUkkxYq4z/UjunokJ
+qtqv6PPaXzkgJIczLmtj26W0JwPdZRjOOWod8eNSJdqdek/9lgb2EmaNwzU6
+mP32E/Wzdfwd3EolGWqlYo2xA2VrkFhjGOShkTKySFB43GCy9ThgfVKBuPX3
+2QhchKQtGRSWJi0keRxnCFbpt8iZ8YkTbb4/EFYP0hGjhAseMAHB+TR4VGXO
+KT0QG602W1U5hXkLzUsTPo7Kt7yeEJFoXwZ5o7CzE2ZFWWeSZMymYlYKado7
+FVcRJ/qvwpXafxqfQy4yC2raKK0PIkJy44MRBb/hX8+OsbhUC+8WRFLYHnPY
+IhHnwlYSF502OIctNhtgwXcsRsLVHEXQvZdjzYKoTzgKjJAkfzQAQVOgu88X
+7+3WgXyndkV0HR3OfpRtPyXsp5qG4aKejSlNG28eBmNzonKn7DPeaK2PPJzr
+HakGMFGfkKCP1VhY6Otc6nAfemC2pRxcAGfDs0RW3EpcKLiWPUBpPp03Uy3W
+W9bbTenV6gVU6tLCT2hqyWvmQCzHYZWv3SIs/GZ1bOYJY2ufjcU76znXZBFA
+4f14frxgTHMlvqfNQJ7AQ1bIuxDxIKNuJmRmmXdKvtfhK1MHPZYsbVeXmDp1
+4W5j0w3oMF9BNSxhqKAQTGm1AzYb2R4D9fkWLpw2fqnFGm5FBIKuttpOggL6
+fKQbrvqU4GOEbI2zfC3Bs5kGWyoYKGXzA/XLdPHCOGHjskBCThJtD1JGmBJE
+Akwsn0psMDqCGJx4fS4phnQFuBvtSQKBrD0UgtmXDPFEEjO5h41hu4UzvaNH
+mnaj0aAQvXLRZMpKI4vpuvcE4CjlNNF8vMnXG4wR2V872oI+wftvTPBdeunG
+a0A19c0VFbjJm34LIrNfbbEaCXdYAHOcUIHMtpEwgToZMocHtq7SllyQ54/n
+w5o0LvyIwrdtOdoj5iBBt8g8xVTrthLsCRZ9gUTTTCXGq7GjLqGcOYQgCij/
+cpHiDqQTD84CCoRcWmD6O4xsBMl2jRDgx5VHQde4KuulQh1UX2tRZ+aNbbYi
+a+AoK3vxmMH0oSOVGE4fOqoBi0mz2UONYwVhKqZpvTI70F4UK9lYHsFkJYdZ
+GBslrk8xz/S3movIqZBgKeyWfWgTZ8ODsKOrHrRdwIigXisaXfTvPdm3WmC0
+TDekRgMUoS5kBB0E29Xjht8TMOUenS2YR1bjicfIRqsbJcotXxKmo78Q9fLO
+gjqd3TVIBshsaUvcjRWxUKK38kqSGBzAcxwW/fJ+BPGSGlvsLNPrRc1WvKuM
+Eo53W7vECW9qtOnFLuzPNeQ9WNkW1S1JcxesT8wyK2M1C0Ms/ZyXML1CCT+v
+MsQtJ+6wl1Ar2OgcI0eKKySEV4eOYqnmQR70BSPgG0WU6FYIMVin1Of91JfK
+VjdyxGe0DkV9bthWuEkQuOCAUDaw4kgfBjgJ6AlXHUGXr+ppDrb9GaNKXFAk
+CqT5NdYBFAJEm0qbI/IyOdsVJGspTODbE1RCiiWabpfcau0wPGdcZ8AOTQOO
+lkbBLwFS301naCDrf8VM+I7duvii4aaAj5MBiGm/UuCW9S6pGJ7rBrKIch49
+RA/KTa4gvc1VJTBk/fmI6DAF5rPuhQKBmldp3tkit+F1SobZMnWjeu4uV6JM
+i6MIabQuF8VgHF0FJQc+erPUannyLuCFkqachM+Rvp9BUccGY+0Zb3GLVycS
+1VEfg3pnEf4qxcIsQWFyGg0D5Ohgj3D+nVwVKeQa7fiUxVXakzj3ZpG0XEBN
+XUqF2aFYr/OsIJ9H1GhgjQ8wrcXoUZR4w2g6V9hnK279Yj4/cHdi/JYFziPg
+GlC/b5DNhPVbBk2M6xdERRoV0UBLR2KPngldXpupsaiwTY72h1HKKY4NMYMU
+cVPkrTadQdeN3U+Mx5fpIi+lWx7sTFhzTCwiiM9Vu5Jssmwm1hVR0INGlVGS
+2RZrFEoylBZyLK08SGuT4Wm5rOPIDDiZ5DmCkX2RtoU1U9BGxGPxBYm5OeqK
+7Z2YAYpAaqBFOQpSh0BnpTA0sjlB8JLfJHjMDMb7UvJqXldiAdTMv+/QiO2m
+WJ87UoArYX/bfptflgNzOBfkUgZkbpaMnvUEGbjCMo1HmAukW+LZX7jCLXx7
+ah7yksT9bdwKYteeDJLFsCmBPyODHfauQAdTExBLMWlZ7jE2sD5ye0BGYZsh
+eJVnXkGOLSWr60/bTdRNKSKBUBqQmfmF6fcqJeeA21MAWNp00e661UaVXB67
+s2HiAukjhyHHbcuJa6yf8nvM9buQgNB4BvZeShDeM04ts1iIXTkLD+kCT5F1
+sSgjmkbhzjAcVQeNBrYsoam73Ou8xKwWeuTkzVuhb2ByEaPNmGyDdocDfhHE
+4QbqkimUS+MxIfWOrDHFkxl1kVuOqMc9i1q61nshhuApUsLY+uFbDXDxHrJT
+Ao6aekdwxDs8s+ylBZus3xtZGX6r2kJ0jd2GXnQOnRHu+J1bmq3CGVsBtzlZ
+dlfF2PqOnx9wAYObQm3Ekz0MECKPHTzjVI/VYNT0sRmeb9E1lXaKkWIXrafn
++hCPJslIf8gVHDxuglHFTaRal6gnp6Lk4iNqbKqXRa8iuw1WjtjvI++cD88v
+DsRvSzTOAtoJw23BQgA591dQmUU+MnjhoJ/LepuhMr5weWpbGDwCe/f79U2Y
+5/jXfJH8CUUIbkvRia3f0G5inhXI2J0I2Svf4t6dw+AWfrcUblwwcS1VhkLV
+foTQASZGu7IkQVcWE3ZlAbcH44M8pZGOJE+YOlYHU83bBg3deFvBlsA+GC/f
+WsKi6EqN2i5cpoQ+OKfmb4TncIYN+MmW+JDRQRL5uIR9ebFTnhC0YVHuLnMf
+0yU2HWgTw/1RrKZ9ytG5KS/NXCHercNy0SElIFOlbEGLWqCLYSQ24+UlOJ4m
+GZw1tdQIspfOsXaqUjE7gt1KzF6JXIRJWutnVYjyHIeqYhXTy9PXp0MVTOGO
+0w4o7/JzhNnvWB+5jiY25sDr1dDPfHTC3uD99kwjN0z2HeENdpYnWUBqwdvq
+Byd8XfIa9PZJSDn+zKGiT3oHt99QjOj+Aw+rj8v35O9TthifcglIifHjl8/f
+vwjlinkmCm2/PTjxcVXJMxBb3YRroWFC4IUII8okFnT0hkLx2jRwdNaZ+enK
+affubobvvpfYNXBcLf02sP6Uf8tkx9CrG89uEs+u+ersvtZ2hrTJ06UrXVGv
+h3qfFZ02k4wNrIqDpJES8tM/jKJj6n/Y3mU5/RNS8qL9/lhzwkpOYLhoZqSR
+Mx7Gp/WG9NYS+y55/iAf/H3MLBAroo0bBCkD9nQbdlQx7tcgRhutHKQcnohn
+hIIIraHFVghFMBYuOIa6sd02qfLLle+Q1WLQt92uJ64lZ71LS0zhiVzkhnLY
+75Ng4W2OHMGdHwLH6Nc5Z3nQ93RDyeSJWEICA2o1d6cQPri+BBfE1ZNMMOjQ
+0uioNAIEOL8J1sVUWQ2+GXf49LDpOMfvcgIrYgoHj99rGxr2v1AH++eaWLW6
+YpL8MMOUZvJTjbmIV7Mn8OeT9PxikVYF/k0z+5pIRunPZA/uASfDuJPx4a/7
+RrmcMQCKlOFYoVbk3WpWN+e3wSC+neFmnuJHUzhs0xpuMV3iLaZruMXtg71J
+8iu8puEuB+fsrrCePj6iRkZPmjQjpPrZDAcBRgdOTMZBHGIQoTNCQuMl7DPU
+GeadF877GWzWsoXRfnWwF926vN2slvhkGJl5lTbLi+To0aMHOia2bXDWMFz0
+CiYNhuQbRMk+GEMH15oafRreE+fhFXj7x4dH97xnPQqfhVNRokb/Cf44Sz8V
+622TTpLX0TBYPMJA3h/c5K3xeYPj4Fau7wowtBt8drKfZwf0yMhUCwX+zSYB
+HoIPf7PsalQC/gAeHj24i5s3Lxbwtk9oG5xS211BXP+y2RC1JFgiLezxS/lD
+hCeupsGl+RW3zddmRAeED/Vmw+6Ah/eP7sFgXtcdhgIv0jUdDxiRLy2rgmom
+bKT5pWPONPsgS9sbLQw+0hvKIx0KG7LJE3Du6uUSju2fhzZCQhvhOk0LbzIm
+fLa3Xub48PjIjosbez+By9cpiI9TGJa3e8iR3dRNtdOp890O49wObzxdjfUW
+vUXCJ+EoXuSLZotOPgzjrh0GORvJW1DBMDfvZjiBzSX4YZPkGU9U4KHcaLvi
+vYcejHS3KqB7MthVvcPGWNZNCbv5Oc/Hn2rmYHjCkvaHbYFwE20D/CsYyZTB
+h938Pv/SmbqyvqAJjd2brCEOBl/iydO3yYPjiflpW+KLHN7RGbz76Ag32LNt
+2+bptgRN+PPMX7LnWmLXKq4XOf9VAxrhJpTK/D+zeoM/YYzJtc4gPh9VBIys
+ynFk9hRyP7jkR/CaO1xOJ5Iow+bcv6Dk/gUy/KNW/epa6wjwOZFYOnaSADvY
++fL5dZphR2/e8U/T9WaRY/+kJ6Ho5tAk+HEF9p6FH84GZaki3W60L3FMON6f
+0kq35SGZCacbqun8kpyewJ1TdF7FGFsVTUsd0VGS5vIVBkAu2/GGdHPS4TP5
+OQ7Dtk3x4o/EfnqxXfR+16dzabYVF9dKYj+VCkeEci7q+hNmSDs8WJbLgTLv
+Q+NQMkb1v2wq2IPAn5YYhdyfp/jv7/s3OUhazhunbgRkUj6pF3DZol58LyUW
+TXgd9rQKs3hxOa+fzXHzLaRtkt2FpZJ0yyiMp8dah0wwQfZnpOBFAqnEpGd7
+xQ5Q+uHtF3XmemqGXICukDjGWEohcbJPFHULuOCT7fXjQggagEfBITXCRhDl
+HPI4ODHmD6w/l1juhPWQ3+3hSdiDOV3Csf5ur9g4hjAYvELupjKte380RBV6
+WyqaWmwtcltWFiXY7aPZkfmxRo7gaJuaZ2BGnoBIA21xdJiAAMKzdD85unty
+eAj/l/zw6r3RcAr2SDrxSd9v/9aC/xxGW05wS02P793/7uT569V2t3v3y+Hu
+xa8P7jy/+/rNlzvP/+f2p5++vH2T/tOy+XN9P3uz+uHHBw/q707sbX7Oq/Pu
+4iS5f/+RU5LTlxWcFvJkv9vf+36dg7zL9pI9L6cCf0l4Z8oxm73kg0nchyXd
+d+/gsWTHvjt68PDo6OH9u4eHj/GHlNT6bq93SH4HXxztPU7L8+/28uz4HpiP
+e49tLs4NkQd38uEvdvGn1EsNGcbN33Aklr987yTZGztbe9gBYw99I/xVCsJh
+1xZgE2x21YK/c3W0+IsHy8OHd4+P70+zR+nR9Ogovz9drOBP2E6Hy0d3jpf5
+4RFfR5WwdNNhacC/4kL3r/9Mm2bhLxE9wh/7vbrwG7TF7KjpfMKnOBneO1Ji
+hX4EHzJBr/0RfIJLe5P3pIs89BZc/OEv8jmNMM3s7/CBYF3ke/I3xnPt7xzy
+km6xN1AutPfhr/T7v7vRw/EYGL1qtuj4hScWvUb3Cryz5dmLMq0+7XnDi19Q
+3uObX8Dg///d/OG2E0V/HIYXcp1/P/3OCOT9AVU1MfPrrN78QDL21MC6/Sa5
+yMExTzCq+EOThqU6qKavCDTzN9jfoJq3OG97zLu+lwxOTgByJr73KhvUI0iu
+O6hKfcpjiecMFqapavFYPvxGlxUn+UJLgOvnKOpFRscwFHGfO08QViBSclpB
+ICCkgTIC4k+mprWgxn03S1q9Ddce+BnQqLwi7YxtndXbSnRMeD4mDjWVMQmA
+0IRSouTN2XPDqhe20T/+8Y+EFpakMGwkkm7UcZ5lE8h2/Oh59uzslD/5VJBw
+HVEGcFDgnuZvJ8nvYAsyCoiXacoP1Q34d2OB164ZeW9E8BK+jBiTuNuFlcoy
+7G32dU1iATE3UxZF2sEFqiLvH9KH+ZeNfvjo8FA+/K0jCbe6s3i0PExB9a/u
+59O72b0H00fZ8d3p/dVherS6nz1aHMUT50GTZPYYoeXNHmwqTlA/lZQnbzFj
+wEAN2QuYskla0GFUYpxs3WN/f0/QF3paki7AiPtcKP9/UHAyozVDROjzk+TW
+h1sJGX2XDdyOosEwDPRaHz54dGyGjDEU7V8zxcal0pfp5eUlUgqvwdABOwYF
+UAZbyyOF/y7f/XSY/8/T4k3x00X2tPuX7M4/Fz8//eli8cMSP3vxfz1/9/6f
+z162s9ns/0Bz5yr6+O9oK/6PO6f/4/gF/N/Q5oKPYYS6mp5w/vuw1uBkvx5P
+OK4+wlDBRm6tjMgq1xQPvLYr5EKvrx4hR1qz3fQV1WL379NSE201QjXSo76V
+38lGendI6xvJ5+LFox7W0NWu/41NCVcICm1g2+9TES4xBnKLQuvPKXm/LXri
+YmPndvUBjyK7yXtUNto2vOs++UzoPlc2rxB4PiJ+W1UhBAxrPS3mXD1572t6
+Qg7Rdz0/SBgwvvnwiUlwA9v4Gwz0vul105m4yvI5TN786WZGj9CgDlg9p8g2
+yGWZHrZSNxdBs4LOwcyY1CZz7/5m7xyEPtx8zgYPRdn4SxztYCVDwCk7x65s
+vWgL58ophyXF9lhFe5nuAkCfh3A1ShfJTJNBzCUZirn0exdGjapfR/zTjDIl
+2DvXaeuIlMejqk2cvuS+ZMJcHGDVNKLjojYrJt2hIBGoRAcV8cNTKlWpyj3u
+gKJWoZsq0zdfZ/9Z1tx/oq00/rOv2UYP7z8IbaPD7FF+Z3l3Mb2X3l9N7+bH
+R9OHyzsPpseLo/TR6mH+ILt/T3x0ytQ7HzkUJY8Wx/ndo+zBNE3vHE3vpofH
+00erw2x6Z3kvf7h4ADc/OlRHuueJ007Rb9X3xkhrm3dTDProdz1PfcRXH/LW
+ncd7g7EOOLR/YT/9r/L93wMn1TMhQzDImBX5PrLmqIaFYG14oO+AfGwRc0sH
+7FdhYWCSYgGNGv/qEWIYdv2EiIKBSHwYVKmKQTqnmzyvsrd4/OaTxHMA4fm/
+kLp1siPoPWiIaVhbwtp2kPyGA62WltxsjscrSTqt9+ajZd6+e/P2xcvXz5Lb
+sJK3r7NqsSqNZLEZ7NWU3MA+Nc/yDUYAj8bNS5VWNzQrRdiZbzcrV0VFDBMm
+MClxGw3alCNO/wExDawKlpooJIcTDddrmev1ZeKeIrqkeIam6LtPmJ3VlujO
+EYM+3Jhes3tjdO5zLsS2Q13Wa9G+vf0nxdwCFsUm4Yg2pfmPgxvLdCPUYrGO
+s1bFp6IiRKqv8p6mSO0LM4///n5gZAcBqNxGY4rWpFJRbqsyWu7QowEUUZI2
+gNJSU++e3YGBF9ugJOlFT9CQQG6qwYiOF8GZDZs017FHRpMuuCuEoSQZYCgZ
+JygxY2gnmGmXogtGexsP1PxgTBJZsgkukSKSApVDLADxCynxbyKW0RVmjPx+
+nQNy6+7qfnq8fHg0ffBgcTi9uzzMp4/y+3enR9nx6k56b3F/+SD7NrnVXjTT
+R5f/cvfLp3998HmdHV9DOHlYcrv7NylWnRBnELEySpGls7p0EbGi1+z3E0hX
++07MSanUrRSrM3pv2j2S3YjemcNZ13S8AjjdqO+FNp1HTxbNeW8P3zzqweGO
+3rJcz30y3vsweLf3Wv9+R4rsTbo5WDJds80n/wGW65iI2xu3Pq82Jq9zZP53
+MSZvMNar0z+aALIffBg2MQdC/XqcXAPEAUVLQtf1qqYqc91SAuomyhc1NAdC
+LDy3k6j4kcM8hr1pPPjzv7k9tkrLNv+7RIVIJ95qgzZMXqcSlAxSTGKB6l4r
+JkH12mILefwSAb7KiiFMqixY8CYeKQ2ydRY1+PEC8zQitAgZ7OM6iCcN67Dz
+lGuRtaMHhhUKsKFh51iSaRCJMENlyXBpzrsTaP+8FsYZjL5SmyOkJ2EbBgGX
++O0PTb3dKC4nOTzEMsAXhAYJf2GBqWlWbzpX242udPBLNZEy0HHZFqT8Gcae
+OcpmH3OEjznNGF0bNhK51vU0zJdVwfRG/ClDXJZoj5Z5ds65H1kpmxfimqKS
+aIlSAtdS+bpnGGj5+Ov8S0diiKyYn7abXZc3P24XSYZQUrIXYchnv7x+/p63
+1mJboDnhMUY5n984yipkiQsdJrx4pDoWB6iaLcKkh70iyJJLq09KOUzrIn0y
+pFM1fopk11vh7SDTGjbORhaB4/+JOlhZjgozCUg8pN2aZbEzjk4Bn/u8agrs
+Ef72//m/m/xfk9OmSnn6kldpBzeCA/anJt22TNmQl/hkGoDRvETaWeIQB9Qx
+BjcYz6c/GORppZYsK9sh6MNfzqjkF0f+Pl9eJKfnSLbx4a8f/gIyAsSZX43+
+4S/0kxdwtfxguqL/ntgKMG32++EvMBwsF9QfgvYg+ivvrxOLZwPNPGt1HLMO
+HnKb/icCPuvV/NArL98gLDpdt7fxt8ZMp1MqjTb/L840g7NiMAEA
 
 -->
 
