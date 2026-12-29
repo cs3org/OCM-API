@@ -1593,11 +1593,10 @@ epoch belong to different MLS groups and MUST NOT be treated as a
 continuous epoch sequence.  Shares requiring the new group policy
 MUST be refused or suspended until the ReInit is complete.
 
-Re-wrapping the existing FK does not protect it if the old
-classical key distribution can be decrypted by an observer.  A
-resource newly protected under `pq-mls` MUST follow the same
-resource-level FK requirements as any other PQ-required share
-({{sharing-multiple-groups}}).
+Re-wrapping the existing FK does not protect it if the FK was
+distributed to a group without `pq-mls`.  A resource newly protected
+under `pq-mls` MUST follow the same resource-level FK requirements as
+any other PQ-required share ({{sharing-multiple-groups}}).
 Previously intercepted ciphertext and key distribution messages
 cannot be protected retroactively.
 
@@ -2028,8 +2027,8 @@ Before sharing, re-sharing, re-wrapping, or rotating the FK, the sending
 server MUST check the authenticated `requirements` and current cipher
 suite of every group with access to the resource ({{admin-set}}).  If
 any group requires `pq-mls`, the sending server MUST distribute the
-resource's FK only to groups whose suite has both a post-quantum KEM
-and a post-quantum signature.  It MUST refuse or suspend an
+resource's FK only to groups that also require `pq-mls` and use a
+suite satisfying that requirement.  It MUST refuse or suspend an
 incompatible share before distributing the FK, including a share
 created after the PQ-required share.
 Suspended shares MUST NOT receive FK updates or access to the
@@ -2068,7 +2067,7 @@ the other group's wrapped FK or Group Key.
 
 The sending server MUST maintain a mapping from each resource to all
 groups it has been shared with, recording whether the current FK was
-distributed through an incompatible group or used for a PQ-required
+distributed to a group without `pq-mls` or used for a PQ-required
 share.  This mapping is required to enforce the FK restrictions above
 and to distribute a rotated FK to every active group with access, as
 described below.
