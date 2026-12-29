@@ -137,7 +137,7 @@ their MLS client receives the new group key and the re-wrapped FKs, and
 can immediately decrypt all resources shared with the group.
 
 When a member is removed from the group, sending servers MAY
-additionally generate a new FK and re-encrypt affected resources,
+additionally generate a new FK for subsequent transfers,
 depending on their policy and the nature of the shared data.
 
 # Terminology
@@ -200,17 +200,15 @@ shared resource.  Wrapped with the current Group Key and distributed to
 Member Servers via MLS Application Messages.  Re-wrapped under the new
 Group Key on every epoch transition ({{fk-rewrap}}).  Member Servers
 always store the most current wrapped FK for each resource.
-- **Re-encryption mode** - On member removal, the sending server
-generates a new FK, re-encrypts the resource, and distributes the new
-wrapped key.  Provides strong cryptographic guarantees independent of
-trust assumptions.
+- **FK-rotation mode** - On member removal, the sending server
+generates a new FK, uses it for subsequent transfers, and distributes
+the new wrapped key.  Previously downloaded content cannot be revoked.
 - **Key-reuse mode** - On member removal, the existing FK is kept and
 only the standard re-wrap on epoch change ({{fk-rewrap}}) is performed,
-without re-encrypting the resource.  Appropriate only within formally
-trusted federations and where re-encryption is impractical.  Mode is not
-a binary choice; sending servers can choose one mode for one epoch and
-another mode for another epoch, depending on policy and other
-circumstances.
+without changing the content encryption key.  Appropriate only within
+formally trusted federations.  Mode is not a binary choice; sending
+servers can choose one mode for one epoch and another mode for another
+epoch, depending on policy and other circumstances.
 - **KeyPackage** - As defined in [RFC9420].  A signed object that
 enables adding an MLS client to a group asynchronously.  KeyPackages
 MUST be used only once, except for a designated last resort KeyPackage
@@ -377,14 +375,14 @@ current wrapped FK.
 
 - **FK rotation on member removal.** On member removal, a sending server
 SHOULD additionally rotate the FK for affected resources: generate a new
-FK, re-encrypt the resource, and distribute the new wrapped FK to all
-groups that share those resources.  FK rotation may also be triggered by
-other factors such as periodic key rotation policy or suspected key
-compromise.  Member addition does not require FK rotation; the standard
-re-wrap is sufficient.
+FK, use it for subsequent encrypted transfers, and distribute the new
+wrapped FK to all groups that share those resources.  FK rotation may
+also be triggered by other factors such as periodic key rotation policy
+or suspected key compromise.  Member addition does not require FK
+rotation; the standard re-wrap is sufficient.
 
-- **Key-reuse mode as an alternative.** Where re-encryption on removal
-is impractical and where participating servers are mutually trusted
+- **Key-reuse mode as an alternative.** Where FK rotation on removal is
+undesirable and where participating servers are mutually trusted
 within a formal federation, a sending server MAY instead keep the
 existing FK, relying on the standard per-epoch re-wrap alone.
 
@@ -1509,7 +1507,8 @@ The `resourceId` used in the AEAD associated data MUST be a stable
 identifier for the underlying file, consistent across all groups it is
 shared with.  It identifies the resource, not a particular version of
 it or a specific share.  This ensures that the FK unwrapped by members
-of any group correctly decrypts the same ciphertext.  The `providerId`
+of any group decrypts ciphertext served for that resource.  The
+`providerId`
 values in separate share notifications, for the same resource, MUST
 differ, per the `providerId` definition in [OCM], but the `resourceId`
 in the AEAD associated data MUST be the same.  This means that the
@@ -1528,26 +1527,23 @@ use the file's `resourceId` and the group's OCM Address, not
 
 ## File Key Wrapping {#file-key-wrapping}
 
-Two AEAD algorithms are involved in protecting a resource, and they are
-deliberately decoupled.  The content AEAD encrypts the resource itself:
-it is chosen by the sending server from the AEAD algorithms defined for
-HPKE ([RFC9180] Section 7.3), it is fixed for the lifetime of a
-ciphertext and identical across all groups the resource is shared with,
-and it is identified explicitly by the `cipher` field of the
-`encryption` object ({{share-creation}}).  The wrap AEAD protects the FK
-in transit: it is always the AEAD algorithm of the respective group's
-MLS cipher suite, keyed with that group's Group Key, and may therefore
-differ between groups that share the same resource.
+Content encryption and FK wrapping are decoupled.  The sending server
+chooses the content `format` and `algorithm` from the combinations in
+{{content-encryption-formats}}; they are identical across all groups
+the resource is shared with.  The wrap AEAD protects the FK in transit:
+it is always the AEAD algorithm of the respective group's MLS cipher
+suite, keyed with that group's Group Key, and may therefore differ
+between groups that share the same resource.
 
 When sharing an encrypted resource with a group, the sending MLS client
 acts on behalf of a user who is a member of that group:
 
-1.  Chooses the content AEAD and generates a random per-file key (FK)
-    whose length is the key length of that algorithm.
-2.  Encrypts the resource with FK using the content AEAD.
-    Implementations supporting native client decryption of large files
-    SHOULD use a chunked AEAD construction to enable streaming
-    decryption.
+1.  Chooses a content encryption format and algorithm and generates a
+    random per-file key (FK) of the length required by that combination.
+2.  Ensures the resource is served encrypted with FK in the chosen
+    format ({{content-encryption-formats}}).  Implementations supporting
+    native client decryption of large files SHOULD use secretstream to
+    enable streaming decryption.
 3.  Derives the current Group Key from the user's local MLS state.
 4.  Wraps FK using the wrap AEAD:
 
@@ -1582,6 +1578,86 @@ acts on behalf of a user who is a member of that group:
 5.  Sends an `MLS_APPLICATION` notification directly to all current
     Member Servers, carrying the wrapped FK keyed by `(resourceId,
     groupId)`.
+
+## Content Encryption Formats {#content-encryption-formats}
+
+The `format` and `algorithm` fields of `encryption.ocm-mls` select a
+combination below.  The content of the resource served through the
+share's access protocol MUST consist of the bytes specified by that
+format, not plaintext.  The same format, algorithm and FK MUST be used
+for a resource shared with multiple groups; ciphertext MAY be generated
+separately for each transfer.  The `resourceId` is encoded as UTF-8
+bytes and bound to the content encryption as specified below; the
+group's OCM Address is not bound to the content, because multiple groups
+can access the same resource.
+
+| `format` | `algorithm` | FK length |
+|---|---|---|
+| `cose-encrypt0` | `AES-128-GCM` | 16 bytes |
+| `cose-encrypt0` | `AES-256-GCM` | 32 bytes |
+| `cose-encrypt0` | `CHACHA20-POLY1305` | 32 bytes |
+| `secretstream` | `XCHACHA20-POLY1305` | 32 bytes |
+
+Recipients MUST reject an unknown combination rather than guess a
+content format.  A sending server MUST NOT change either field for an
+existing share; changing the content format requires a new share.
+Each encryption with the same FK, including separate transfers of
+unchanged content, MUST use a fresh nonce or secretstream header.
+
+### COSE_Encrypt0 {#content-cose-encrypt0}
+
+The entire file is one tagged COSE_Encrypt0 message ([RFC9052]
+Section 5.2) with attached ciphertext.  The FK is the directly supplied
+content-encryption key; there is no COSE recipient structure or
+COSE-level key distribution.  The protected header MUST contain the
+`alg` parameter (label 1) with the COSE algorithm identifier specified
+by [RFC9053]: 1 (A128GCM) for `AES-128-GCM`, 3 (A256GCM) for
+`AES-256-GCM`, or 24 (ChaCha20/Poly1305) for
+`CHACHA20-POLY1305`.  The unprotected header MUST contain a full,
+freshly generated 12-byte Initialization Vector (IV) in parameter 5.
+A Partial IV MUST NOT be used.
+The `external_aad` input to the Enc_structure ([RFC9052] Section 5.3)
+MUST be the UTF-8 bytes of `resourceId`.  The third COSE_Encrypt0 array
+element MUST contain the ciphertext followed by its 16-byte
+authentication tag.  The CBOR tag MUST be 16.
+
+The recipient MUST check that the protected `alg` matches the share's
+`algorithm`, that the full IV has the required length, and that
+decryption and authentication succeed with the FK and `resourceId` from
+the share.
+It MUST reject a missing ciphertext, an unexpected COSE structure, or
+unauthenticated content.  Every encryption MUST use a fresh random IV,
+even when the FK and plaintext are unchanged.  This format requires
+the whole file for authentication; it does not provide streaming
+decryption.
+
+### crypto_secretstream_xchacha20poly1305 {#content-secretstream}
+
+The `secretstream` format uses libsodium's
+`crypto_secretstream_xchacha20poly1305` construction
+[LIBSODIUM-SECRETSTREAM].  The FK is its 32-byte stream key.  Each
+encryption, including a modification encrypted with an existing FK,
+MUST initialise a new push state with a fresh 24-byte stream header.
+The resource bytes are that header followed by consecutive encrypted
+messages, with no length prefixes or other framing.
+
+The plaintext is split into 65536-byte chunks.  Every non-final chunk
+MUST contain exactly 65536 bytes and use `TAG_MESSAGE` (0).  The final
+chunk MUST contain fewer than 65536 bytes and use `TAG_FINAL` (3).  If
+the plaintext length is a multiple of 65536, including zero, an empty
+final chunk MUST be emitted.  Each encrypted message is its plaintext
+length plus the 17-byte `ABYTES` overhead; thus each non-final message
+is 65553 bytes and the final message is between 17 and 65552 bytes.
+The additional authenticated data supplied to every `push` and `pull`
+call MUST be the UTF-8 bytes of `resourceId`.
+
+The recipient MUST read and authenticate the header and successive
+messages with the FK, reject a failed `pull` call or a tag other than
+`TAG_MESSAGE` on a full non-final chunk or `TAG_FINAL` on the short
+final chunk, and reject a missing final chunk or any trailing data.
+It MUST NOT treat a stream as complete before authenticating its final
+chunk.  The fixed message sizes allow the recipient to recover chunk
+boundaries without an additional framing field.
 
 ## FK Re-wrap on Epoch Change {#fk-rewrap}
 
@@ -1754,8 +1830,9 @@ notification.  For an encrypted resource, what is fetched is ciphertext.
 3.  The MLS client derives the current Group Key from its local MLS
     state for that group and unwraps FK using the wrap AEAD of the
 group's cipher suite.
-4.  The MLS client decrypts the resource using FK and the content AEAD
-    named in the `cipher` field of the `encryption` object.
+4.  The MLS client decrypts and authenticates the resource using FK and
+    the `format` and `algorithm` fields of the `encryption` object
+    ({{content-encryption-formats}}).
 
 In web-client deployments, decryption happens server-side and the
 plaintext is served to the user through whatever access protocol is in
@@ -1782,30 +1859,33 @@ FK.
     plaintext to the user.
 4.  The user modifies the resource.
 5.  The Member Server re-encrypts the modified resource using the same
-    FK and the same content AEAD, but a fresh random nonce.  The nonce
-MUST NOT be reused with the same key, as required by AEAD security.
-6.  The Member Server uploads the re-encrypted resource to the sending
+    FK, format and algorithm, with a fresh IV or stream header as
+    specified in {{content-encryption-formats}}.
+6.  The Member Server uploads the encrypted resource to the sending
     server.  This requires the share to grant `write` permission in its
 `protocol` object.
 
-The FK is reused across modifications of the same resource because it is
-bound to the group's OCM Address and `resourceId` in the AEAD associated
-data, making it specific to that resource.  No new `MLS_APPLICATION`
-message is needed, as the wrapped FK in all Member Servers' local stores
-remains valid for the updated ciphertext.
+The sending server MAY store the uploaded ciphertext or authenticate
+and decrypt it before storing the new version as plaintext.  Subsequent
+access still serves ciphertext in the selected format.
 
-FK rotation for a resource is only necessary on member removal in
-re-encryption mode ({{fk-rotation}}).
+The FK is reused across modifications of the same resource.  Its
+wrapping is bound to the group's OCM Address and `resourceId`; content
+encryption is bound to `resourceId` alone, so that the same FK can serve
+multiple groups.  No new `MLS_APPLICATION` message is needed, as the
+wrapped FK in all Member Servers' local stores remains valid.
+
+FK rotation on member removal is specified in {{fk-rotation}}.
 
 
 
 ## Sharing a Resource with Multiple Groups
 
 A sending server MAY share the same encrypted resource with more than
-one group.  The file is encrypted once, with a single FK and a single
-content AEAD; the `cipher` field in every group's share notification
-names that same algorithm.  Each group receives its own wrapped FK,
-produced with that group's wrap AEAD, Group Key, and OCM Address:
+one group.  The same FK, format and algorithm apply to all groups, even
+if the server produces different ciphertext for separate transfers.
+Each group receives its own wrapped FK, produced with that group's
+wrap AEAD, Group Key, and OCM Address:
 
 ~~~
 wrapped_file_key_group1 = AEAD-Encrypt(group_key_1, nonce_1, FK,
@@ -1821,26 +1901,27 @@ only unwrap the FK using their own group's Group Key and cannot access
 the other group's wrapped FK or Group Key.
 
 The sending server MUST maintain a mapping from each resource to all
-groups it has been shared with.  This mapping is required to correctly
-handle member removal in re-encryption mode, as described in the
-following section.
+groups it has been shared with.  This mapping is required to distribute
+a rotated FK to every group with access, as described below.
 
 ## FK Rotation (RECOMMENDED) {#fk-rotation}
 
-FK rotation is distinct from the re-wrap performed on every epoch change
-({{fk-rewrap}}): rotation generates a new FK and re-encrypts the
-resource, whereas a re-wrap only refreshes the wrapping of the existing
-FK.  A sending server SHOULD rotate the FK for a resource when a member
-is removed from any group that has access to it.  FK rotation may also
-be triggered by other factors, such as periodic key rotation policy,
-regulatory requirements, or a suspected compromise of key material.
-Applications SHOULD define a policy for the frequency of FK rotation
-independent of membership changes.
+FK rotation is distinct from the re-wrap performed on every epoch
+change ({{fk-rewrap}}): rotation generates a new FK for subsequent
+transfers, whereas a re-wrap only refreshes the wrapping of the
+existing FK.  A sending server SHOULD rotate the FK for a resource when
+a member is removed from any group that has access to it.  FK rotation
+may also be triggered by other factors, such as periodic key rotation
+policy, regulatory requirements, or a suspected compromise of key
+material.  Applications SHOULD define a policy for the frequency of FK
+rotation independent of membership changes.
 
 When rotating the FK for a resource, the sending server:
 
 1.  Generates a new FK for the resource.
-2.  Re-encrypts the resource with the new FK.
+2.  Uses the new FK for subsequent encrypted transfers of the resource.
+    Ciphertext encrypted under the old FK MUST NOT be served for new
+    transfers after the rotation.
 3.  For every group that has access to the resource, wraps the new FK
     using that group's current Group Key:
 
@@ -1853,9 +1934,9 @@ When rotating the FK for a resource, the sending server:
     new wrapped FK directly to each group's Member Servers.
 
 Distributing the new wrapped FK to all groups that share the resource is
-necessary because all groups share the same ciphertext.  If only one
-group received the new wrapped FK, members of other groups would hold a
-wrapped FK that no longer decrypts the current ciphertext.
+necessary because they all use the same FK.  If only one group received
+the new wrapped FK, members of other groups would hold a key that no
+longer decrypts newly served ciphertext.
 
 A member removed from one group but still a member of another group that
 shares the same resource retains the ability to decrypt that resource
@@ -1878,9 +1959,9 @@ unwrap with that Group Key.
 
 ## Member Removal: Key-reuse Mode (OPTIONAL)
 
-Where re-encryption is impractical, for example due to frequent changes
-of very large files, and where all participating servers belong to a
-formal federation with explicit governance and mutual trust, a sending
+Where FK rotation is impractical, for example because stored ciphertext
+would need re-encryption, and where all participating servers belong to
+a formal federation with explicit governance and mutual trust, a sending
 server MAY instead keep the existing FK.  In that case no action beyond
 the standard re-wrap on epoch change ({{fk-rewrap}}) is required: the
 Remove Commit advances the epoch, and the sending server re-wraps the
@@ -1896,7 +1977,8 @@ In this mode, access-follows-membership relies on trust rather than
 cryptography: the FK itself is unchanged, so a removed member's server
 and, in native client deployments, the removed user's devices, may still
 hold the superseded Group Key together with the old wrapped FK, or the
-unwrapped FK itself, any of which decrypts the unchanged ciphertext.
+unwrapped FK itself, any of which decrypts content served with the
+unchanged FK.
 Key-reuse mode therefore relies on trusting servers to discard key
 material they are no longer entitled to after a Remove Commit.  A
 removed member who is also a member of another group that has access to
@@ -2019,7 +2101,8 @@ Each notification MAY include the optional `encryption` field:
     "resourceId": "3a02538b-aa54-42f2-8853-a38996e211b1",
     "scheme": "ocm-mls",
     "ocm-mls": {
-      "cipher": "AES-256-GCM"
+      "format": "cose-encrypt0",
+      "algorithm": "AES-256-GCM"
     }
   }
 }
@@ -2034,11 +2117,11 @@ specification, where:
 - `resourceId` is the stable resource identifier described in
 {{resource-id}}
 - `scheme` is to be set to `"ocm-mls"`
-- `cipher` names the content AEAD that the resource is encrypted with
-({{file-key-wrapping}}), one of the AEAD algorithms defined for HPKE
-([RFC9180] Section 7.3): `"AES-128-GCM"`, `"AES-256-GCM"`, or
-`"CHACHA20-POLY1305"`.  The field signals that the FK is distributed via
-the `MLS_APPLICATION` mechanism keyed by `(resourceId, groupId)`.  No
+- `format` and `algorithm` select the content encryption profile in
+  {{content-encryption-formats}}; both are REQUIRED.
+
+The `ocm-mls` scheme signals that the FK is distributed via the
+`MLS_APPLICATION` mechanism keyed by `(resourceId, groupId)`.  No
 epoch information is carried in the share notification.  Member Servers
 always hold the current wrapped FK for each `(resourceId, groupId)` pair
 and use their current Group Key to unwrap it at access time.
@@ -2388,16 +2471,43 @@ removal, state-transfer, key-deletion, nonce-protection, and ratchet
 coordination requirements and security considerations of
 [ietf-mls-virtual-clients].
 
-**FK rotation vs key-reuse.** FK rotation provides cryptographic access
-revocation on member removal, independent of trust assumptions, and
-SHOULD also be performed periodically or when key compromise is
-suspected.  In key-reuse mode the FK is unchanged and the ciphertext is
-not re-encrypted, so revocation is not cryptographic: it relies on
-trusting servers to discard all key material they are no longer entitled
-to after a Remove Commit.  This includes superseded Group Keys, old
-wrapped FKs, and any cached unwrapped FKs.  Key-reuse mode SHOULD only
-be used within formal federations with governance agreements that
-enforce this behaviour.
+**FK rotation vs key-reuse.** FK rotation prevents a removed member's
+old FK from decrypting subsequent transfers, provided old ciphertext
+is no longer served.  It SHOULD also be performed periodically or when
+key compromise is suspected.  In key-reuse mode the FK is unchanged,
+so revocation is not cryptographic: former recipients, including native
+clients, may retain the FK.  Key-reuse mode relies on trusting them to
+discard all superseded Group Keys, wrapped FKs and unwrapped FKs, and on
+prompt revocation of their transport access.  Key-reuse mode SHOULD
+only be used where these trust assumptions are acceptable.
+
+**Content encryption and storage.** This specification requires
+ciphertext on the resource access and upload protocols but does not
+prescribe whether the sending server stores plaintext or ciphertext.
+Storing ciphertext limits exposure of the stored file if the FK is kept
+separately, but rotating the FK requires replacing that ciphertext.
+Storing plaintext permits encryption with the current FK at access time,
+so rotation need not rewrite the stored file; it leaves the stored
+plaintext accessible to the sending server and to anyone who compromises
+that storage.  A sending server that stores plaintext MUST authenticate
+an encrypted upload before treating its contents as a new version.
+Neither model revokes plaintext or ciphertext already downloaded by a
+former member.  After rotation, sender-controlled caches MUST NOT serve
+old ciphertext as current content, and uploads encrypted under the old
+FK MUST NOT replace current content.  In-flight transfers and delayed
+delivery of the new wrapped FK may temporarily prevent access.
+
+**Whole-file and streaming authentication.** COSE_Encrypt0 authenticates
+the complete ciphertext with one AEAD tag; recipients MUST NOT expose
+plaintext as authenticated before that tag has been verified.  The
+secretstream format authenticates each chunk separately and permits
+bounded-memory decryption and re-encryption of stored ciphertext.
+Authentication of a chunk does not establish that the complete file was
+received: recipients MUST verify the final chunk and reject truncated
+streams.  With on-access encryption, both formats still require fresh
+nonces or stream headers for each encryption under the same FK; the
+streaming format permits recipients to authenticate chunks before the
+transfer ends.
 
 **Two access-control layers.** For an encrypted community share, access
 is controlled at two independent layers: the per-server transport
@@ -2614,10 +2724,9 @@ architecture [RFC9750] also apply.
 
 Implementations using Virtual Clients additionally need to follow all
 security considerations of [ietf-mls-virtual-clients], as required
-above.  Where this specification uses AEAD algorithms defined for HPKE,
-the applicable algorithm and nonce-management considerations of
-[RFC9180] apply, although this specification does not otherwise use the
-HPKE construction.
+above.  Implementations encrypting content need to follow the security
+considerations of [RFC9052], [RFC9053] or [LIBSODIUM-SECRETSTREAM], as
+applicable.
 
 # IANA Considerations
 
@@ -2716,10 +2825,6 @@ Parameters" group:
 This section collects open design issues and shall be removed before
 publication.
 
-- **Streaming decryption.** A chunked AEAD construction enabling
-streaming decryption of large files should be specified for native
-client implementations.  The specific construction and its interaction
-with the FK wrapping model needs to be defined.
 - **Application Message batching.** The frequency and batching of
 `MLS_APPLICATION` messages carrying wrapped FKs needs to be defined.
 Since every epoch transition triggers a re-wrap of every shared
@@ -2826,9 +2931,19 @@ Encodings](https://datatracker.ietf.org/doc/html/rfc4648)", October
 [RFC8174] Leiba, B.  "[Ambiguity of Uppercase vs Lowercase in RFC 2119
 Key Words](https://datatracker.ietf.org/html/rfc8174)", May 2017.
 
-[RFC9180] Barnes, R., Bhargavan, K., Lipp, B. and Wood, C. A.  "[Hybrid
-Public Key Encryption](https://datatracker.ietf.org/doc/html/rfc9180)",
-February 2022.
+[LIBSODIUM-SECRETSTREAM] The Sodium crypto library,
+"[Encrypted streams and file encryption](
+https://github.com/jedisct1/libsodium-doc/blob/401182f5abd9aa08f4b0f5d578a866aae2376f0a/secret-key_cryptography/secretstream.md)",
+revision 401182f5abd9aa08f4b0f5d578a866aae2376f0a,
+9 December 2026.
+
+[RFC9052] Schaad, J.  "[CBOR Object Signing and Encryption (COSE):
+Structures and Process](https://www.rfc-editor.org/rfc/rfc9052)",
+August 2022.
+
+[RFC9053] Schaad, J.  "[CBOR Object Signing and Encryption (COSE):
+Initial Algorithms](https://www.rfc-editor.org/rfc/rfc9053)",
+August 2022.
 
 [RFC9420] Barnes, R., Beurdouche, B., Robert, R., Millican, J., Omara,
 E. and Cohn-Gordon, K.  "[The Messaging Layer Security (MLS)

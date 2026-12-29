@@ -1601,8 +1601,9 @@ servers, [OCM-IP] is the RECOMMENDED reference implementation.
     - fingerprints (array of strings) - one or more fingerprints of
       the public keys used to encrypt the resource.
     For the "ocm-mls" scheme, it MUST contain:
-    - cipher (string) - the encryption algorithm used to encrypt the
-      resource as in [RFC9180] Section 7.3.
+    - format (string) - the content encryption format.
+    - algorithm (string) - the content encryption algorithm for that
+      format.
 * REQUIRED protocol (object)
   JSON object with specific options for each protocol.
   The supported protocols are:
@@ -3154,10 +3155,6 @@ https://datatracker.ietf.org/doc/html/rfc9553), May 2024"
 JSON Object Signing and Encryption (JOSE) and CBOR Object Signing
 and Encryption (COSE)](https://datatracker.ietf.org/doc/html/rfc9864)",
 October 2025.
-
-[RFC9180] Barnes, R., Bhargavan, K., Lipp, B. and Wood, C. A.  "[Hybrid
-Public Key Encryption](https://datatracker.ietf.org/doc/html/rfc9180)",
-February 2022.
 
 ## Informative References
 
