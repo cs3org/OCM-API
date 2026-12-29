@@ -838,13 +838,13 @@ Federation identified in the notification, B SHOULD:
 
 Step 3 is what makes the membership converge: a server that receives
 an `OCM_SERVER_ADDED` for a Federation in whose directory it already
-appears, from a peer it already knows, MUST respond with HTTP 201 and
+appears, from a peer it already knows, MUST respond with HTTP 202 and
 MAY otherwise ignore the notification.  Because a notification is only
 ever sent to a peer that was not previously known, the propagation
 terminates.
 
 If B's Administrator does not agree, B MUST NOT change its
-configuration.  B SHOULD still respond with HTTP 201 if the
+configuration.  B SHOULD still respond with HTTP 202 if the
 notification was well-formed, as the response acknowledges the receipt
 of the notification, not the acceptance of the Federation membership.
 B MAY respond with HTTP 403 to signal that it does not wish to receive
@@ -1916,7 +1916,7 @@ payload and identity bindings.
 
 ## Response
 
-A receiver that accepts a notification MUST respond with HTTP 201 and
+A receiver that accepts a notification MUST respond with HTTP 202 and
 no body.  Senders SHOULD treat any 2xx response as confirmation of
 receipt and MUST ignore its body.  Receipt does not confirm completion
 of the requested action.
@@ -2074,7 +2074,7 @@ following top-level fields:
       [Share Creation](#share-creation).
 
 The remote OCM Server MAY accept the request for consideration according
-to its trust policies: in that case, it MUST respond with HTTP 201
+to its trust policies: in that case, it MUST respond with HTTP 202
 to the caller, and asynchronously ask for permission to the `owner`
 user.  If the owner agrees, it MUST send one or more
 [Share Creations](#share-creation), each
@@ -2181,7 +2181,7 @@ Further, the `notification` object MUST include the following fields:
     that manages the Federation, when the model described in
     [MLS-based Directory](#mls-based-directory) is in use.
 
-The recipient of either notification SHOULD respond with HTTP 201 if
+The recipient of either notification SHOULD respond with HTTP 202 if
 the notification is well-formed, irrespective of whether its
 Administrator agrees to the resulting change of its own configuration
 in the `OCM_SERVER_ADDED` case, and MAY respond with HTTP 403 to
@@ -3695,6 +3695,7 @@ up legacy practices and prepare the Internet-Draft for Final Call.
 * Where Token Exchange is optional for WebDAV-only access, a
   Receiving Server SHOULD still prefer it over legacy WebDAV access
   when the Sending Server supports it.
+* Changed successful return status code for Notifications to HTTP 202.
 
 ## Version 09
 * Promoted the Directory Service to a normative section following the

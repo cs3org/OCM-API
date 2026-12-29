@@ -782,7 +782,7 @@ the Admin Server SHOULD obtain the user's consent by sending an
 Once it sends an invitation, the Admin Server MUST NOT request a
 KeyPackage for that addition or initiate an Add proposal until it
 receives a matching `MLS_INVITE_RESPONSE` with `accepted` set to
-`true` ({{security-considerations}}).  HTTP 201 confirms delivery
+`true` ({{security-considerations}}).  HTTP 202 confirms delivery
 only.  Silence does not constitute consent.
 
 Acceptance applies only to the proposed group and role.  It does not

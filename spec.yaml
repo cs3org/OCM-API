@@ -598,7 +598,7 @@ paths:
         description: The JSON object with a new notification
         required: true
       responses:
-        "201":
+        "202":
           description: >
             Notification accepted. The response has no body. Receipt does
             not guarantee a state change or distributed completion.
