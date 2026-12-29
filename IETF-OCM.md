@@ -1053,7 +1053,7 @@ contain the following information about its OCM API:
 * REQUIRED: enabled (boolean) - Whether the OCM service is enabled at
   this endpoint
 * REQUIRED: apiVersion (string) - The OCM API version this endpoint
-  supports.  Example: `"1.6.0"`
+  supports.  Example: `"2.0.0"`
 * REQUIRED: endPoint (string) - The URI of the OCM API available at
   this endpoint.  Example: `"https://cloud.example.org/ocm"`
 * OPTIONAL: provider (string) - A friendly branding name of this
@@ -1134,7 +1134,7 @@ contain the following information about its OCM API:
 * OPTIONAL: capabilities (array of string) - The optional capabilities
   supported by this OCM Server.  As implementations MUST accept Share
   Creations to be compliant, it is not necessary to expose that as a
-  capability.  Example: `["exchange-token", "protocol-object"]`.  The
+  capability.  Example: `["exchange-token", "invites"]`.  The
   array MAY include one or more of the following items:
   - `"enforce-mfa"` - to indicate that this OCM Server can apply a
   Sending Server's MFA requirements for a Share on their behalf.
@@ -1155,10 +1155,6 @@ contain the following information about its OCM API:
   notifications to exchange updates on shares and invites.
   - `"invite-wayf"` - to indicate that this OCM Server exposes a WAYF
   Page to facilitate the Invite flow.
-  - `"protocol-object"` - to indicate that this OCM Server can
-  receive a Share Creation whose `protocol` object contains one property
-  per supported protocol instead of containing the standard `name` and
-  `options` properties.
 * OPTIONAL: criteria (array of string) - The criteria for accepting a
   Share Creation.
   As all Receiving Servers SHOULD require the use of TLS in API
@@ -1200,12 +1196,11 @@ contain the following information about its OCM API:
   `"/index.php/apps/sciencemesh/accept"` is specified here then a WAYF
   Page SHOULD redirect the end-user to `/index.php/apps/sciencemesh/
   accept?token=zi5kooKu3ivohr9a&providerDomain=cloud.example.org`.
-* OPTIONAL: jwksUri (string) - URL of a JWK Set document [RFC7517]
+* REQUIRED: jwksUri (string) - URL of a JWK Set document [RFC7517]
   containing the public keys this OCM Server uses for HTTP Message
   Signatures.  The URL MUST use HTTPS and is discovered from this field.
   It MAY refer to a different host, not necessarily to the same OCM
-  Server.  It is not a fixed path in the OCM API.  A server that
-  advertises `http-sig` or signs Token Requests MUST provide this URL.
+  Server.  It is not a fixed path in the OCM API.
   As with the Discovery Process, implementations MAY fallback to HTTP
   instead of HTTPS in testing setups.
   Example: `"https://cloud.example.org/ocm/jwks"`.
@@ -1225,35 +1220,24 @@ normative requirements for producing and verifying those signatures.
 Appendix B contains a complete example.
 
 Public keys for signature verification are distributed as follows:
-an OCM Server that advertises the `http-sig` capability MUST
-publish its public keys as a JWK Set [RFC7517] at the URL
-advertised in the `jwksUri` field of its
+every OCM Server MUST publish its public keys as a JWK Set [RFC7517]
+at the URL advertised in the `jwksUri` field of its
 [Discovery](#ocm-api-discovery) response.
 
 ## Applicability
 
-Every [Token Request](#token-request) MUST be signed by the
-Receiving Server and verified by the Sending Server, regardless of
-whether either peer advertises `http-sig`.  The Sending Server MUST
+Every OCM API request MUST be signed by its sender using HTTP
+Message Signatures and MUST be verified by its recipient, as
+specified below.  A Server MUST reject an unsigned request.  This
+applies in particular to every [Token
+Request](#token-request), which MUST be signed by the Receiving
+Server and verified by the Sending Server; the Sending Server MUST
 reject an unsigned Token Request.
 
-For other requests, subject to the requirements of each operation,
-support for HTTP Message Signatures is negotiated through `http-sig`
-in the [Discovery](#ocm-api-discovery) response.
-
-* A Server that implements HTTP Message Signatures MUST use them when
-  interacting with another Server that advertises the `http-sig`
-  capability.
-* Such a Server MAY nonetheless continue to interact, without signing,
-  with a Server that does not advertise the `http-sig` capability, for
-  backwards compatibility.
-* A Server that implements HTTP Message Signatures MUST verify any
-  signature present on a request it receives, as specified below.
-* A Server MAY accept an unsigned request from a Server that does not
-  advertise the `http-sig` capability; a Server that advertises the
-  `must-use-http-sig` criterion MUST reject unsigned requests.
-* A Server that does not implement HTTP Message Signatures operates
-  without them.
+The `http-sig` capability and the `must-use-http-sig` criterion
+remain defined in [Discovery](#ocm-api-discovery) for implementations
+that still advertise them, but no longer condition whether signing is
+required: signing and verification are now unconditional.
 
 Because the [Invite Acceptance
 Request](#invite-acceptance-request-details) and the [Request_Share
@@ -1614,32 +1598,9 @@ servers, [OCM-IP] is the RECOMMENDED reference implementation.
   registry, and the valid resource-type/share-type/protocol
   combinations in the "OCM Share Payloads" registry (see
   [IANA Considerations](#iana-considerations)).
-  In case a single protocol is offered, there are three ways to
-  specify this object:
-  Option 1: Set the `name` field to the name of the protocol,
-  and put the protocol details in a field named `options`.
-  Option 2: Set the `name` field to the name of the protocol,
-  and put the protocol details in a field carrying the name of
-  the protocol.
-  Option 3: Set the `name` field to `multi`, and put the
-  protocol details in a field carrying the name of the protocol.
-  Option 1 using the `options` field is _deprecated_.
-  Implementations are encouraged to transition to the new
-  optional properties defined below, such that this field
-  may be removed in a future major version of the spec.
-  When specifying more than one protocol as different ways to
-  access the Share, the `name` field needs to be set to `multi`.
-  If `multi` is given, one or more protocol
-  endpoints are expected to be defined according to the
-  optional properties specified below.
-  Otherwise, at least `webdav` is expected to be
-  supported, and its options MAY be given in the opaque
-  `options` payload for compatibility with v1.0
-  implementations (see examples).  Note though that this
-  format is _deprecated_.
-  Warning: client implementers should be aware that v1.1+
-  servers MAY support both `webdav` and `multi`, but v1.0
-  servers MAY only support `webdav`.
+  The object carries one field per offered protocol, keyed by that
+  protocol's name (e.g. `webdav`), each containing the protocol-
+  specific details defined below.
 * Protocol details for `webdav` MAY contain:
   - OPTIONAL accessTypes (array of strings) - The type of access
     being granted to the remote resource.  If omitted, it defaults to
@@ -1862,12 +1823,6 @@ Other status codes carry their ordinary HTTP semantics [RFC9110].
 The Receiving Server MAY discard the notification if any of the
 following hold true:
 
-* the HTTP Message Signature is missing but the Sending Server
-  advertises the `http-sig` capability in the Discovery response
-  obtained from the server part of the `sender` field in the request
-  body
-* the Sending Server advertises the `http-sig` capability but its
-  Discovery response carries no `jwksUri`
 * the HTTP Message Signature is missing
 * the HTTP Message Signature is not valid (see [HTTP Message
   Signatures](#http-message-signatures))
@@ -1929,9 +1884,6 @@ request:
   notification is about (e.g., `file`).
 * OPTIONAL shareType (string) - the type of recipient this notification
   is about (e.g., `user`).
-* OPTIONAL providerId (string) - the identifier assigned by the
-  Sending Server to the underlying share, if applicable. This
-  field is _deprecated_ and SHOULD NOT be used.
 * OPTIONAL collectionId (string) - the identifier of the Collection.
   It is REQUIRED for `REQUEST_SHARE` and for a `SHARE_DECLINED`
   notification declining such a request.
@@ -2278,49 +2230,36 @@ procedure is as follows:
     requesting a token for it and MUST check it against local policy.
 
     * Use an absolute `protocol.webdav.uri` as supplied.
-    * For a relative URI or the deprecated `protocol.options` method
-      in step 5, find the `resourceTypes` entry whose `name` matches
-      the Share's `resourceType`.  Use its `protocols.webdav` value
-      as `<sender-ocm-path>` on the sender's host.  If the entry or
-      prefix is missing, the receiver MUST stop that WebDAV access
+    * For a relative URI, find the `resourceTypes` entry whose `name`
+      matches the Share's `resourceType`.  Use its `protocols.webdav`
+      value as `<sender-ocm-path>` on the sender's host.  If the entry
+      or prefix is missing, the receiver MUST stop that WebDAV access
       attempt.  For a relative URI, append the identifier to the
       prefix with a single slash between them.
 
-2.  If `protocol.name` is `multi`, the receiver MUST inspect the
-    `protocol.{protocolName}` properties corresponding to the protocol
-    of concern, and act according to its semantics.  For the specific
-    case where `protocol.webdav` is available and the receiver wants
-    to use it, the following steps are to be followed.
-3.  The `protocol.webdav.requirements` MUST be inspected:
-3.1. If it includes `must-exchange-token`, the receiver MUST make a
+2.  The `protocol.webdav.requirements` MUST be inspected:
+2.1. If it includes `must-exchange-token`, the receiver MUST make a
      signed POST request to the path in the Sending Server’s
      {tokenEndPoint}, to exchange the `protocol.webdav.sharedSecret`
      token for a short-lived bearer token, and only use that bearer
      token to access the Resource (see
      [Token Exchange](#token-exchange)).  If `must-exchange-token`
-     is absent, the receiver MAY use legacy WebDAV access directly.
-     It MAY instead perform the same signed exchange if the sender
-     advertises `exchange-token` and a `tokenEndPoint`.
+     is absent, the receiver SHOULD still perform the same signed
+     exchange if the sender advertises `exchange-token` and a
+     `tokenEndPoint`, and MAY use legacy WebDAV access directly only
+     if it does not.
      If an exchange fails, whether required or optional, the
      receiver MUST stop that access attempt and MUST NOT retry it
      with the `sharedSecret` as a WebDAV credential.
-3.2. If it includes `must-use-mfa`, the Receiving Server MUST ensure
+2.2. If it includes `must-use-mfa`, the Receiving Server MUST ensure
      that the Receiving Party has been authenticated with MFA, or prompt
      the consumer in order to elevate their session, if applicable.
-4. The receiver MUST send a PROPFIND request to the WebDAV URI
+3. The receiver MUST send a PROPFIND request to the WebDAV URI
    checked in step 1.  It MUST include a bearer token in the
-   `Authorization` header.  For legacy access chosen in step 3.1,
+   `Authorization` header.  For legacy access chosen in step 2.1,
    the token is `protocol.webdav.sharedSecret`.  After Token
    Exchange, it is the issued access token.
-5. Otherwise, if `protocol.name` is `webdav` the receiver SHOULD inspect
-   the `protocol.options` property: if `protocol.options.sharedSecret`
-   is defined, then the receiver SHOULD make a HTTP PROPFIND request to
-   `https://<sharedSecret>:@<sender-host><sender-ocm-path>`.  Note that
-   this access method, based on Basic Auth, is _deprecated_ and may be
-   removed in a future release of the Protocol.  If a secret cannot be
-   identified (e.g. because `protocol.options` is undefined), then
-   the receiver SHOULD discard the share as invalid.
-6. For the specific case where `protocol.webapp` is available and the
+4. For the specific case where `protocol.webapp` is available and the
    receiver wants to use it, the receiver MUST present the web app to
    the user by opening `protocol.webapp.uri` using a target selected
    from the intersection of `protocol.webapp.targets` and the targets
@@ -2491,7 +2430,7 @@ WebDAV if offered in the same Share (see
     a WebDAV-only Share.
 3.  If `must-exchange-token` is absent and the Sending Server
     advertises `exchange-token` and a `tokenEndPoint`, the Receiving
-    Server MAY make a signed Token Request.  It MAY instead choose
+    Server SHOULD make a signed Token Request.  It MAY instead choose
     legacy access up front if it has never sent this `sharedSecret`
     in a Token Request.  If the exchange fails, it MUST stop that
     access attempt and MUST NOT fall back to legacy access.
@@ -3040,10 +2979,9 @@ in [OCM-MLS].
 
 ### httpsig
 
-It is RECOMMENDED to use signed messages, "httpsig" [RFC9421], to
-verify that an OCM server is the server you expect it to be, and SHOULD
-be done unless you have a niche use case.  Where signatures are used,
-they MUST follow the requirements in
+OCM requires every request to be signed, "httpsig" [RFC9421], to
+verify that an OCM server is the server you expect it to be.
+Signatures MUST follow the requirements in
 [HTTP Message Signatures](#http-message-signatures).
 
 ## Legacy shared secrets
@@ -3219,9 +3157,9 @@ This appendix is informative.
 
 ## Published JWK Set
 
-An OCM Server that advertises the `http-sig` capability publishes
-its public keys, in the format specified by [RFC7517], at the URL
-advertised in the `jwksUri` field of its Discovery response (see
+Every OCM Server publishes its public keys, in the format specified
+by [RFC7517], at the URL advertised in the `jwksUri` field of its
+Discovery response (see
 [HTTP Message Signatures](#http-message-signatures)).  Here is
 an example response from `https://sender.example.org/ocm/jwks`:
 
@@ -3233,7 +3171,7 @@ an example response from `https://sender.example.org/ocm/jwks`:
       "crv": "Ed25519",
       "alg": "Ed25519",
       "kid": "sender.example.org#key1",
-      "x": "AzeStPAdQ-vbi6bJVxcQjBPF2I7fDZdfDZ_XZ3J4Azs"
+      "x": "0wiGqRjWqZ5-07YOrNyOgxS1qEGLBgMMJFsT8RgFQhA"
     }
   ]
 }
@@ -3248,8 +3186,8 @@ Given a Share Creation request:
 POST /ocm/shares HTTP/1.1
 Host: receiver.example.org
 Content-Type: application/json
-Content-Digest: sha-256=:/Uz47cfD1HOdMTIqcWjd84iMLQ4gVJdC7ZFACf1ViqU=:
-Content-Length: 521
+Content-Digest: sha-256=:3UnEWz27kMcfjFDv4W+XDS10NQPIcigWRpzbmAszLMU=:
+Content-Length: 500
 
 {
   "shareWith": "marie@receiver.example.org",
@@ -3262,7 +3200,6 @@ Content-Length: 521
   "shareType": "user",
   "resourceType": "file",
   "protocol": {
-    "name": "multi",
     "webdav": {
       "uri": "spec.yaml",
       "sharedSecret": "hfiuhworzwnur98d3wjiwhr",
@@ -3279,8 +3216,8 @@ NOTE: '\' line wrapping per RFC 8792
 
 "@method": POST
 "@target-uri": https://receiver.example.org/ocm/shares
-"content-digest": sha-256=:/Uz47cfD1HOdMTIqcWjd84iMLQ4gVJdC7ZFACf1ViqU=:
-"content-length": 521
+"content-digest": sha-256=:3UnEWz27kMcfjFDv4W+XDS10NQPIcigWRpzbmAszLMU=:
+"content-length": 500
 "@signature-params": ("@method" "@target-uri" "content-digest" \
   "content-length");created=1785060500;\
   keyid="sender.example.org#key1";alg="ed25519";tag="ocm"
@@ -3295,13 +3232,13 @@ base above:
 <sourcecode type="http">
 NOTE: '\' line wrapping per RFC 8792
 
-Content-Digest: sha-256=:/Uz47cfD1HOdMTIqcWjd84iMLQ4gVJdC7ZFACf1ViqU=:
-Content-Length: 521
+Content-Digest: sha-256=:3UnEWz27kMcfjFDv4W+XDS10NQPIcigWRpzbmAszLMU=:
+Content-Length: 500
 Signature-Input: sig1=("@method" "@target-uri" "content-digest" \
   "content-length");created=1785060500;\
   keyid="sender.example.org#key1";alg="ed25519";tag="ocm"
-Signature: sig1=:Epax4XFqvbrrDzQUAaNl+uECasEKbArgz8AlEkXspvYX2fSkQFlC\
-  kaXImZnYU898C2t0IdmbFhjR8bkN0hZgCg==:
+Signature: sig1=:U7ul/wH3V62Yw6P5BMX+OA+mfZebtYdQxRfL15dh3wJW5G3MH86C\
+  VK2xGLSM1vgKdcS9z+RS9mIlq0Qo1mtdBg==:
 </sourcecode>
 
 See [HTTP Message Signatures](#http-message-signatures) for the
@@ -3317,9 +3254,8 @@ illustrates the procedure to verify an incoming signed request:
    request body
 2. Fetch the Discovery response from
    `https://<provider-domain>/.well-known/ocm` and read its
-   `jwksUri` field.  If the Sending Server advertises the `http-sig`
-   capability but no `jwksUri` is present, the receiver can discard
-   the notification, as described in [Decision to
+   `jwksUri` field.  If no `jwksUri` is present, the receiver can
+   discard the notification, as described in [Decision to
    Discard](#decision-to-discard)
 3. Fetch the public keys from the URL given by `jwksUri`
 4. Locate the unique signature carrying the `tag="ocm"` parameter in
@@ -3512,7 +3448,6 @@ that section.
 | - protocols{}    |  | - http-sig       |          |
 | - ...            |  | - invites        |          |
 +------------------+  | - notifications  |          |
-       |              | - protocol-object|          |
        |              | - ...            |          |
        |              +------------------+          |
        |                                            |
@@ -3739,6 +3674,27 @@ This section collects the changes with respect to the previous
 version in the IETF datatracker.  It is meant to ease the review
 process and it shall be removed when going to RFC last call.
 The complete changelog is updated in the OCM-API GitHub repository.
+
+## Version 10
+This version introduces a number of breaking changes in order to clean
+up legacy practices and prepare the Internet-Draft for Final Call.
+
+* Removed the deprecated `protocol.name` and `protocol.options`
+  fields (the "Option 1" single-field payload) and the Basic-Auth
+  WebDAV access method it enabled; the `protocol` object now always
+  carries one field per offered protocol.  The `protocol-object`
+  capability was removed accordingly.
+* Removed the deprecated top-level `providerId` field from
+  Notifications, in favor of the one carried in the notification
+  object.
+* Made HTTP Message Signatures mandatory for every OCM API request;
+  `jwksUri` is now a required Discovery field.  The `http-sig`
+  capability and `must-use-http-sig` criterion remain defined for
+  implementations that still advertise them but no longer condition
+  whether signing is required.
+* Where Token Exchange is optional for WebDAV-only access, a
+  Receiving Server SHOULD still prefer it over legacy WebDAV access
+  when the Sending Server supports it.
 
 ## Version 09
 * Promoted the Directory Service to a normative section following the

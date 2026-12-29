@@ -139,27 +139,27 @@ def boundary_cases():
             ("protocol", "providerId", "resourceType"))
     add("requests", "OCMIPClaim", {**claim, "owner": {}},
         label="opaque owner extension")
-    for protocol in ({}, {"name": 3}, {"name": "multi", "webdav": {}},
-                     {"name": "multi", "webapp": {}},
-                     {"name": "multi", "webdav": {"uri": "x", "permissions": ["view"]}},
-                     {"name": "multi", "ssh": {"accessTypes": ["invalid"]}},
-                     {"name": "multi", "custom": "invalid"}):
+    for protocol in ({}, {"name": 3}, {"webdav": {}},
+                     {"webapp": {}},
+                     {"webdav": {"uri": "x", "permissions": ["view"]}},
+                     {"ssh": {"accessTypes": ["invalid"]}},
+                     {"custom": "invalid"}):
         add("requests", "IPShareProvisioningRequest",
             {**request, "protocol": protocol}, False)
     webapp = request["protocol"]["webapp"]
     for field in ("uri", "targets", "permissions", "requirements"):
         invalid = {k: v for k, v in webapp.items() if k != field}
-        add("requests", "IPShareProtocol", {"name": "multi", "webapp": invalid}, False)
+        add("requests", "IPShareProtocol", {"webapp": invalid}, False)
     for change in ({"targets": []}, {"permissions": []}, {"requirements": []},
                    {"apps": [{"name": "Editor"}]},
                    {"apps": [{"mediaTypes": ["text/plain"]}]}):
         add("requests", "IPShareProtocol",
-            {"name": "multi", "webapp": {**webapp, **change}}, False)
+            {"webapp": {**webapp, **change}}, False)
     add("requests", "IPShareProtocol",
-        {"name": "multi", "webapp": {**webapp, "permissions": ["view"]}})
+        {"webapp": {**webapp, "permissions": ["view"]}})
     add("requests", "IPShareProtocol",
-        {"name": "ssh", "ssh": {"uri": "alice@host.example:22/path"}})
-    add("requests", "IPShareProtocol", {"name": "custom", "custom": {"opaque": 7}})
+        {"ssh": {"uri": "alice@host.example:22/path"}})
+    add("requests", "IPShareProtocol", {"custom": {"opaque": 7}})
 
     for entry in ("webdav", "webapp", "options", "custom"):
         for secret in ("secret", None):

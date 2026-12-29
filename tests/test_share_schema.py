@@ -94,7 +94,7 @@ class ShareSchemaTests(unittest.TestCase):
                 entry.pop(field, None)
                 if value is not absent:
                     entry[field] = value
-                for schema, payload in self.full_contexts({"name": "multi", "webdav": entry}):
+                for schema, payload in self.full_contexts({"webdav": entry}):
                     with self.subTest(schema=schema, field=field, value=value):
                         self.check(schema, payload, expected)
                 for schema in ("IPShareProvisioningResponse", "IPTokenPreparationResponse"):
@@ -160,6 +160,7 @@ class ShareSchemaTests(unittest.TestCase):
         validator = dialect(standalone)
         discovery = {"enabled": True, "apiVersion": "1.6.0",
                      "endPoint": "https://cloud.example.org/ocm",
+                     "jwksUri": "https://cloud.example.org/ocm/jwks",
                      "resourceTypes": [{"name": "file", "shareTypes": ["user"],
                                         "protocols": {"webdav": "/dav/"}}]}
         for name, expected in (("file", True), ("folder", True),
@@ -175,11 +176,11 @@ class ShareSchemaTests(unittest.TestCase):
 
     def test_granular_protocol_permissions(self):
         for protocol in ("webdav", "webapp"):
-            entry = deepcopy(self.protocols["multipleProtocols"][protocol])
+            entry = deepcopy(self.protocols[protocol])
             for permission in ("create", "update", "delete", "view", "admin"):
                 entry["permissions"] = [permission]
                 expected = permission != "admin" and (protocol == "webapp" or permission != "view")
-                for schema, payload in self.full_contexts({"name": "multi", protocol: entry}):
+                for schema, payload in self.full_contexts({protocol: entry}):
                     with self.subTest(schema=schema, protocol=protocol, permission=permission):
                         self.check(schema, payload, expected)
 
@@ -192,14 +193,14 @@ class ShareSchemaTests(unittest.TestCase):
     def test_ssh_full_and_partial(self):
         for entry, expected in (({}, False), ({"accessTypes": ["datatx"]}, False),
                                 ({"uri": "alice@host.example:22/path"}, True)):
-            for schema, payload in self.full_contexts({"name": "ssh", "ssh": entry}):
+            for schema, payload in self.full_contexts({"ssh": entry}):
                 with self.subTest(schema=schema, entry=entry):
                     self.check(schema, payload, expected)
         for schema in ("IPShareProvisioningResponse", "IPTokenPreparationResponse"):
             self.check(schema, {"protocol": {"ssh": {"accessTypes": ["datatx"]}}})
 
     def test_webapp_token_membership(self):
-        app = self.protocols["multipleProtocols"]["webapp"]
+        app = self.protocols["webapp"]
         for requirements, expected in (
                 (None, False), ([], False), (["must-use-mfa"], False),
                 (["must-exchange-token"], True),
@@ -208,7 +209,7 @@ class ShareSchemaTests(unittest.TestCase):
             entry = {k: deepcopy(v) for k, v in app.items() if k != "requirements"}
             if requirements is not None:
                 entry["requirements"] = requirements
-            for schema, payload in self.full_contexts({"name": "multi", "webapp": entry}):
+            for schema, payload in self.full_contexts({"webapp": entry}):
                 with self.subTest(schema=schema, requirements=requirements):
                     self.check(schema, payload, expected)
             for schema in ("IPShareProvisioningResponse", "IPTokenPreparationResponse"):
@@ -220,18 +221,19 @@ class ShareSchemaTests(unittest.TestCase):
             self.check(schema, {"protocol": {"webapp": {"uri": app["uri"]}}})
 
     def test_encryption_map(self):
-        self.check("NewShare", self.share)
+        share = self.share
+        self.check("NewShare", share)
         future = {"resourceId": "opaque/id", "scheme": "future-scheme",
                   "future-scheme": {"opaque": True}}
         for encryption in (self.encryption, future):
-            self.check("NewShare", {**self.share, "encryption": encryption})
+            self.check("NewShare", {**share, "encryption": encryption})
         for value in ("scalar", 7, None, []):
             with self.subTest(parameters=value):
-                self.check("NewShare", {**self.share, "encryption": {
+                self.check("NewShare", {**share, "encryption": {
                     **future, "future-scheme": value}}, False)
         for field in ("resourceId", "scheme"):
             with self.subTest(missing=field):
-                self.check("NewShare", {**self.share, "encryption": {
+                self.check("NewShare", {**share, "encryption": {
                     k: v for k, v in future.items() if k != field}}, False)
 
     def test_published_examples(self):
@@ -239,7 +241,7 @@ class ShareSchemaTests(unittest.TestCase):
         self.assertEqual(int(re.search(r"Content-Length: (\d+)", self.http)[1]), len(encoded))
         digest = base64.b64encode(hashlib.sha256(encoded).digest()).decode()
         self.assertEqual(re.search(r"Content-Digest: sha-256=:(.*):", self.http)[1], digest)
-        for protocol in (self.share["protocol"], *self.protocols.values()):
+        for protocol in (self.share["protocol"], self.protocols):
             with self.subTest(protocol=protocol):
                 share = {**self.share, "protocol": protocol}
                 self.check("NewShare", share)
@@ -258,7 +260,7 @@ class ShareSchemaTests(unittest.TestCase):
                 share_request(draft)
 
     def test_example_relations(self):
-        share = {**self.share, "protocol": deepcopy(self.protocols["multipleProtocols"]),
+        share = {**self.share, "protocol": deepcopy(self.protocols),
                  "encryption": deepcopy(self.encryption)}
         share["protocol"]["webapp"]["requirements"].reverse()
         self.check("NewShare", share)
@@ -286,10 +288,10 @@ class ShareSchemaTests(unittest.TestCase):
                                 (["text/plain", "text/plain"], False), ([], False),
                                 (["text/plain", "Text/Plain"], True)):
             with self.subTest(mediaTypes=types):
-                app = deepcopy(self.protocols["multipleProtocols"]["webapp"])
+                app = deepcopy(self.protocols["webapp"])
                 app["apps"] = [{"name": "Editor", "mediaTypes": types}]
                 self.check("NewShare", {**self.share, "protocol": {
-                    "name": "multi", "webapp": app}}, expected)
+                    "webapp": app}}, expected)
 
 
 if __name__ == "__main__":

@@ -225,7 +225,7 @@ class NotificationSchemaTests(unittest.TestCase):
             "components": self.spec["components"],
         })
         for name, accepted in (("webdav", False), ("webapp", True)):
-            payload = deepcopy(protocol["example"]["multipleProtocols"])
+            payload = deepcopy(protocol["example"])
             payload[name]["permissions"] = ["view"]
             with self.subTest(protocol=name):
                 self.assertEqual(validator.is_valid(payload), accepted)

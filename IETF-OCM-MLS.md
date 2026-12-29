@@ -433,7 +433,7 @@ its OCM discovery document at `/.well-known/ocm`:
 ~~~ json
 {
   "enabled": true,
-  "apiVersion": "1.6.0",
+  "apiVersion": "2.0.0",
   "endPoint": "https://cloud.example.org/ocm",
   "provider": "Example Cloud",
   "capabilities": ["notifications", "http-sig"],
@@ -2008,7 +2008,6 @@ Each notification MAY include the optional `encryption` field:
   "providerId": "7c084226-d9a1-11e6-bf26-cec0c932ce01",
   "name": "experiment-data.tar",
   "protocol": {
-    "name": "multi",
     "webdav": {
       "uri": "experiment-data.tar",
       "sharedSecret": "<per-Member-Server secret>",
