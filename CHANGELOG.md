@@ -1,5 +1,32 @@
 # Changelog
 
+## [1.6.0] - 2026-12-29 - Giuseppe Lo Presti <lopresti@cern.ch>
+
+* Promoted the Directory Service to a normative section following the
+  Invite Flow, and made it distributed by adopting two models: a peer-
+  announced, eventually consistent one, where trust is delegated
+  to the OCM Server Administrators, and a cryptographically guaranteed
+  one based on [OCM-MLS]. Correspondingly, introduced two additional
+  notification types, `OCM_SERVER_ADDED` and `OCM_SERVER_LEFT`.
+* Registered the `federation` resource type for a group of OCM
+  Servers, and renamed to `community` the share type for federated
+  groups of users, formerly `federation`, which is registered and
+  specified by [OCM-MLS] together with the related share payloads.
+* Split the `write` permission of the `webdav` and `webapp` protocols
+  into the finer-grained `create`, `update`, and `delete` permissions,
+  keeping `write` as their union for backwards compatibility.
+* Improved and clarified the processing of Notifications.
+* Defined the `OCM-Signature` authentication scheme as the challenge
+  for 401 responses, and described 401 for Invite Acceptance,
+  Notifications and Token Requests.
+* Renamed the "Share Creation Notification" action to "Share Creation",
+  to differentiate it from all other Notifications.
+* Replaced the Code Flow with the OAuth 2.0 refresh token grant
+  (Section 6 of [RFC6749]).
+* Introduced MLS invites and a corresponding `MLS_INVITE` notification.
+* Improved OpenAPI spec and examples across the whole protocol, added
+  test and verification code, and fixed signatures.
+
 ## [1.5.1] - 2026-11-16 - Giuseppe Lo Presti <lopresti@cern.ch>
 
 * Introduced the notion of a collection.

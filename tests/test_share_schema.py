@@ -158,7 +158,7 @@ class ShareSchemaTests(unittest.TestCase):
         dialect = validator_for(standalone)
         dialect.check_schema(standalone)
         validator = dialect(standalone)
-        discovery = {"enabled": True, "apiVersion": "1.5.1",
+        discovery = {"enabled": True, "apiVersion": "1.6.0",
                      "endPoint": "https://cloud.example.org/ocm",
                      "resourceTypes": [{"name": "file", "shareTypes": ["user"],
                                         "protocols": {"webdav": "/dav/"}}]}
