@@ -3071,7 +3071,7 @@ components:
                     format:
                       enum: [cose-encrypt0]
                     algorithm:
-                      enum: [AES-128-GCM, AES-256-GCM, CHACHA20-POLY1305]
+                      enum: [AES-256-GCM, CHACHA20-POLY1305]
                 - properties:
                     format:
                       enum: [secretstream]

@@ -195,11 +195,12 @@ secret is used to derive the Group Key.
 through the component-separated safe exporter defined in
 [ietf-mls-extensions], with the key length of the AEAD algorithm of the
 group's cipher suite.  Rotates with every epoch transition.
-- **File Key (FK)** - A random symmetric key used to encrypt a single
-shared resource.  Wrapped with the current Group Key and distributed to
-Member Servers via MLS Application Messages.  Re-wrapped under the new
-Group Key on every epoch transition ({{fk-rewrap}}).  Member Servers
-always store the most current wrapped FK for each resource.
+- **File Key (FK)** - A random 32-byte symmetric key used to encrypt
+a single shared resource.  Wrapped with the current Group Key and
+distributed to Member Servers via MLS Application Messages.  Re-wrapped
+under the new Group Key on every epoch transition ({{fk-rewrap}}).
+Member Servers always store the most current wrapped FK for each
+resource.
 - **FK-rotation mode** - On member removal, the sending server
 generates a new FK, uses it for subsequent transfers, and distributes
 the new wrapped key.  Previously downloaded content cannot be revoked.
@@ -1539,7 +1540,7 @@ When sharing an encrypted resource with a group, the sending MLS client
 acts on behalf of a user who is a member of that group:
 
 1.  Chooses a content encryption format and algorithm and generates a
-    random per-file key (FK) of the length required by that combination.
+    random per-file key (FK).
 2.  Ensures the resource is served encrypted with FK in the chosen
     format ({{content-encryption-formats}}).  Implementations supporting
     native client decryption of large files SHOULD use secretstream to
@@ -1593,7 +1594,6 @@ can access the same resource.
 
 | `format` | `algorithm` | FK length |
 |---|---|---|
-| `cose-encrypt0` | `AES-128-GCM` | 16 bytes |
 | `cose-encrypt0` | `AES-256-GCM` | 32 bytes |
 | `cose-encrypt0` | `CHACHA20-POLY1305` | 32 bytes |
 | `secretstream` | `XCHACHA20-POLY1305` | 32 bytes |
@@ -1611,10 +1611,10 @@ Section 5.2) with attached ciphertext.  The FK is the directly supplied
 content-encryption key; there is no COSE recipient structure or
 COSE-level key distribution.  The protected header MUST contain the
 `alg` parameter (label 1) with the COSE algorithm identifier specified
-by [RFC9053]: 1 (A128GCM) for `AES-128-GCM`, 3 (A256GCM) for
-`AES-256-GCM`, or 24 (ChaCha20/Poly1305) for
-`CHACHA20-POLY1305`.  The unprotected header MUST contain a full,
-freshly generated 12-byte Initialization Vector (IV) in parameter 5.
+by [RFC9053]: 3 (A256GCM) for `AES-256-GCM`, or 24
+(ChaCha20/Poly1305) for `CHACHA20-POLY1305`.  The unprotected header
+MUST contain a full, freshly generated 12-byte Initialization Vector
+(IV) in parameter 5.
 A Partial IV MUST NOT be used.
 The `external_aad` input to the Enc_structure ([RFC9052] Section 5.3)
 MUST be the UTF-8 bytes of `resourceId`.  The third COSE_Encrypt0 array

@@ -263,7 +263,6 @@ def boundary_cases():
     share = examples["mls-encrypted-share-example"]
     encryption = share["encryption"]
     for format_name, algorithm in (
-            ("cose-encrypt0", "AES-128-GCM"),
             ("cose-encrypt0", "AES-256-GCM"),
             ("cose-encrypt0", "CHACHA20-POLY1305"),
             ("secretstream", "XCHACHA20-POLY1305")):
@@ -279,6 +278,8 @@ def boundary_cases():
             ({}, "missing format and algorithm"),
             ({"algorithm": "AES-256-GCM"}, "missing format"),
             ({"format": "cose-encrypt0"}, "missing algorithm"),
+            ({"format": "cose-encrypt0", "algorithm": "AES-128-GCM"},
+             "AES-128-GCM not permitted"),
             ({"format": "unknown", "algorithm": "AES-256-GCM"}, "unknown format"),
             ({"format": "cose-encrypt0", "algorithm": "unknown"}, "unknown algorithm"),
             ({"format": "secretstream", "algorithm": "AES-256-GCM"}, "invalid combination"),
