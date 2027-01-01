@@ -399,7 +399,7 @@ Share Creation from an unknown Sending Party is received
 
 Whereas the precise syntax of the Invite Message and the Invite
 Acceptance Gesture will differ between implementations, the Invite
-Acceptance Request MUST be a HTTP POST request:
+Acceptance Request MUST be an HTTP POST request:
 
 * to the `/invite-accepted` path in the Invite Sender OCM Server's OCM
   API
@@ -457,7 +457,7 @@ Page.
 
 ### Invite Acceptance Response Details
 
-The Invite Acceptance Response SHOULD be a HTTP response:
+The Invite Acceptance Response SHOULD be an HTTP response:
 
 * in response to the Invite Acceptance Request
 * using `application/json` as the `Content-Type` HTTP response header
@@ -1036,7 +1036,7 @@ Address, or an OCM Server Address from, for instance, the
 
 Step 1: From an OCM Address, extract its OCM Server Address
 (the part after the last `@` sign), called `<server-address>` below.
-Step 2: The Discovering Server SHOULD attempt OCM API Discovery via a
+Step 2: The Discovering Server SHOULD attempt OCM API Discovery via an
 HTTP GET request to `https://<server-address>/.well-known/ocm`.
 Step 3: If that results in a valid HTTP response with a valid JSON
 response body within reasonable time, go to step 5.
@@ -1452,7 +1452,7 @@ and the rules for the operation in question.
 
 # Share Creation
 
-To create a Share, the Sending Server SHOULD make a HTTP POST request
+To create a Share, the Sending Server SHOULD make an HTTP POST request
 
 * to the `/shares` path in the Receiving Server's OCM API
 * using `application/json` as the `Content-Type` HTTP request header
@@ -1837,7 +1837,7 @@ servers, [OCM-IP] is the RECOMMENDED reference implementation.
 
 ## Response
 
-The Share Creation Response SHOULD be a HTTP response:
+The Share Creation Response SHOULD be an HTTP response:
 
 * in response to the Share Creation Request
 * using `application/json` as the `Content-Type` HTTP response header
@@ -1906,7 +1906,7 @@ This optional endpoint reports events concerning a previously known
 Resource, Collection or Recipient, or the membership of a Federation of
 OCM Servers.
 
-A Server that intends to send a notification SHOULD make a HTTP POST
+A Server that intends to send a notification SHOULD make an HTTP POST
 request:
 
 * to the `/notifications` path in the target OCM Server's OCM API
@@ -2060,12 +2060,14 @@ This does not guarantee ordering of permission changes or other events.
 The "REQUEST_RESHARE" notification type MAY be used by the Receiving
 Server to ask the Sending Server to share a given, previously shared
 Resource, with another third Receiving Party.  The Sending Server MAY
-discard this request, e.g. in case the third party is not trusted, or
-the share was originally granted without a `share` permission.  If
-the Sending Server accepts the request, it MUST create a new share to
-the third party: in this case, all necessary exchanges and access
-requests MUST take place between the third party and the Sending
-Server, without further including the Receiving Server in the process.
+discard this request, e.g. in case the third party is not trusted.  If
+the share was originally granted without a `share` permission, the
+Sending Server MUST reject a "REQUEST_RESHARE" notification with an HTTP
+400 status code.  If the Sending Server accepts the request, it MUST
+create a new share to the third party: in this case, all necessary
+exchanges and access requests MUST take place between the third party
+and the Sending Server, without further including the Receiving Server
+in the process.
 
 For a "REQUEST_RESHARE" notification, the `resourceType` MUST match the
 `resourceType` of the original share (e.g., `file`, `folder`, ...), the
@@ -2315,7 +2317,7 @@ procedure is as follows:
    Exchange, it is the issued access token.
 5. Otherwise, if `protocol.name` is `webdav` the receiver SHOULD inspect
    the `protocol.options` property: if `protocol.options.sharedSecret`
-   is defined, then the receiver SHOULD make a HTTP PROPFIND request to
+   is defined, then the receiver SHOULD make an HTTP PROPFIND request to
    `https://<sharedSecret>:@<sender-host><sender-ocm-path>`.  Note that
    this access method, based on Basic Auth, is _deprecated_ and may be
    removed in a future release of the Protocol.  If a secret cannot be
