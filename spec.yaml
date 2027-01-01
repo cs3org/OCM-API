@@ -2061,8 +2061,8 @@ components:
               scheme. For the 'ocm-pgp' scheme, the object MUST contain a 'fingerprints'
               array of string, with one or more fingerprints of the public keys used to
               encrypt the resource. For the 'ocm-mls' scheme, the object MUST contain
-              a 'cipher' string with the identifier of the cipher used to encrypt the
-              resource, such as 'AES-256-GCM'.
+              'format' and 'algorithm' strings selecting a content encryption
+              profile defined in the OCM-MLS specification.
           example:
             resourceId: 7c084226-d9a1-11e6-bf26-cec0c932ce01
             scheme: ocm-pgp
@@ -3060,11 +3060,23 @@ components:
               enum: [ocm-mls]
             ocm-mls:
               type: object
-              required: [cipher]
+              required: [format, algorithm]
               properties:
-                cipher:
+                format:
                   type: string
-                  enum: [AES-128-GCM, AES-256-GCM, CHACHA20-POLY1305]
+                algorithm:
+                  type: string
+              oneOf:
+                - properties:
+                    format:
+                      enum: [cose-encrypt0]
+                    algorithm:
+                      enum: [AES-256-GCM, CHACHA20-POLY1305]
+                - properties:
+                    format:
+                      enum: [secretstream]
+                    algorithm:
+                      enum: [XCHACHA20-POLY1305]
     MLSEncryptedShare:
       x-tags: [MLS schemas]
       allOf:
@@ -3095,4 +3107,5 @@ components:
           resourceId: 3a02538b-aa54-42f2-8853-a38996e211b1
           scheme: ocm-mls
           ocm-mls:
-            cipher: AES-256-GCM
+            format: cose-encrypt0
+            algorithm: AES-256-GCM

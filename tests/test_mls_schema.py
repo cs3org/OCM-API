@@ -262,15 +262,31 @@ def boundary_cases():
 
     share = examples["mls-encrypted-share-example"]
     encryption = share["encryption"]
-    for cipher in ("AES-128-GCM", "AES-256-GCM", "CHACHA20-POLY1305"):
-        add("encryption", "MLSEncryption", {**encryption, "ocm-mls": {"cipher": cipher}}, label=cipher)
+    for format_name, algorithm in (
+            ("cose-encrypt0", "AES-256-GCM"),
+            ("cose-encrypt0", "CHACHA20-POLY1305"),
+            ("secretstream", "XCHACHA20-POLY1305")):
+        add("encryption", "MLSEncryption",
+            {**encryption, "ocm-mls": {"format": format_name, "algorithm": algorithm}},
+            label=f"{format_name}: {algorithm}")
     add("encryption", "MLSEncryption", {**encryption, "scheme": "custom"}, False,
         "wrong scheme with MLS parameters")
     for field in ("resourceId", "scheme", "ocm-mls"):
         invalid = {k: v for k, v in encryption.items() if k != field}
         add("encryption", "MLSEncryption", invalid, False, f"missing {field}")
-    for selected, label in (({}, "missing cipher"), ({"cipher": "unknown"}, "unknown cipher"),
-                            ({"cipher": 7}, "non-string cipher"), ([], "non-object mechanism")):
+    for selected, label in (
+            ({}, "missing format and algorithm"),
+            ({"algorithm": "AES-256-GCM"}, "missing format"),
+            ({"format": "cose-encrypt0"}, "missing algorithm"),
+            ({"format": "cose-encrypt0", "algorithm": "AES-128-GCM"},
+             "AES-128-GCM not permitted"),
+            ({"format": "unknown", "algorithm": "AES-256-GCM"}, "unknown format"),
+            ({"format": "cose-encrypt0", "algorithm": "unknown"}, "unknown algorithm"),
+            ({"format": "secretstream", "algorithm": "AES-256-GCM"}, "invalid combination"),
+            ({"format": "cose-encrypt0", "algorithm": "XCHACHA20-POLY1305"}, "invalid combination"),
+            ({"format": 7, "algorithm": "AES-256-GCM"}, "non-string format"),
+            ({"format": "cose-encrypt0", "algorithm": 7}, "non-string algorithm"),
+            ([], "non-object mechanism")):
         add("encryption", "MLSEncryption", {**encryption, "ocm-mls": selected}, False, label)
     add("encryption", "MLSEncryption", {**encryption, "resourceId": "opaque resource/id",
         "future": {"parameter": True}}, label="opaque ID and extra mechanism")
