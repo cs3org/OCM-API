@@ -197,6 +197,22 @@ def boundary_cases():
     for change in ({"typ": "JWT"}, {"alg": "none"}, {"alg": 3}):
         add("tokens", "IPAccessTokenHeader", {**header, **change}, False)
     add("tokens", "IPAccessTokenHeader", {**header, "alg": "future-algorithm"})
+    for alg in ("ML-DSA-44", "ML-DSA-65", "ML-DSA-87"):
+        add("tokens", "IPAccessTokenHeader", {**header, "alg": alg},
+            label=f"PQ JWT {alg}")
+    public_key = {"kty": "AKP", "kid": "pq-key1", "alg": "ML-DSA-65",
+                  "pub": base64.urlsafe_b64encode(bytes(1952)).decode().rstrip("=")}
+    add("keys", "MLDSAPublicJWK", public_key, label="public AKP structure")
+    for alg, size in (("ML-DSA-44", 1312), ("ML-DSA-87", 2592)):
+        add("keys", "MLDSAPublicJWK",
+            {**public_key, "alg": alg,
+             "pub": base64.urlsafe_b64encode(bytes(size)).decode().rstrip("=")},
+            label=f"{alg} public key structure")
+    for change in ({"kty": "OKP"}, {"alg": "Ed25519"},
+                   {"alg": "ML-DSA-44"}, {"pub": "not base64url!"},
+                   {"priv": "c2VlZA"}):
+        add("keys", "MLDSAPublicJWK", {**public_key, **change}, False,
+            f"invalid AKP {change}")
     for schema in ("IPProvisionedTokenClaims", "IPSelfContainedTokenClaims"):
         claims = examples[schema]
         missing("tokens", schema, claims,
@@ -292,6 +308,9 @@ class ExtensionSchemaTests(unittest.TestCase):
 
     def test_token_modes(self):
         self.check_group("tokens")
+
+    def test_public_pq_keys(self):
+        self.check_group("keys")
 
     def test_introspection_modes(self):
         self.check_group("introspection")

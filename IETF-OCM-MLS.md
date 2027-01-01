@@ -491,6 +491,13 @@ requested; or
 - `serverId`, the absolute URL of the OCM Server whose KeyPackage is
 requested ({{server-key-packages}}).
 
+The request MAY include `cipherSuite`, the name of an MLS cipher suite
+from {{pq-cipher-suites}} or [RFC9420].  When present, the server MUST
+return only KeyPackages for that suite.  If the suite is unsupported
+or no KeyPackage for it is available, the server MUST respond with
+HTTP 406 without consuming a KeyPackage.  The requester MUST verify
+the suite in every returned KeyPackage before using it.
+
 Response:
 
 ~~~ json
@@ -530,6 +537,24 @@ delivering or consuming a KeyPackage.  It responds with HTTP 401 and
 the authentication challenge defined in [OCM] if the signature is
 missing, invalid or replayed.
 
+To request a post-quantum-signed response, the requester MUST send
+`Accept-Signature` [RFC9421] with `alg` set to a registered
+post-quantum HTTP signature algorithm (see [OCM]) and MUST cover
+`"accept-signature"` in its request signature.  The requested
+signature MUST cover the response components listed below and
+include `created` and `tag="ocm"`.  For example:
+
+~~~
+Accept-Signature: pq=("@status" "content-type" "content-digest" \
+  "@method";req "@target-uri";req "signature-input";req \
+  "accept-signature";req);alg="ml-dsa-65";created;tag="ocm"
+~~~
+
+The responder MUST respond with HTTP 406 if it cannot fulfill the
+requested signature.  The requester MUST verify that the response
+fulfills the requested signature and algorithm before using a
+KeyPackage.
+
 A receiving server MAY apply local policies and access controls to the
 verified `senderDomain` and MAY refuse to serve KeyPackages to a
 requester that those policies do not permit.
@@ -547,6 +572,9 @@ home OCM Server, or the selected server, using HTTP Message Signatures
 - `"@target-uri";req`
 - `"signature-input";req`
 
+When the request includes `Accept-Signature`, the response signature
+MUST also cover `"accept-signature";req`.
+
 The response signature parameters MUST include `created`, `keyid`, and
 `tag="ocm"`.  Covering the request's `Signature-Input` field binds the
 response to the request nonce and prevents a response for one request
@@ -556,6 +584,16 @@ server, select the JWK whose `kid` exactly equals `keyid`,
 and verify the response signature before using a KeyPackage.  The
 response `keyid` is opaque and MUST NOT be used to identify the
 responding server.
+When requesting KeyPackages for a group requiring `pq-mls`
+({{pq-cipher-suites}}), the requester MUST request a post-quantum
+response signature and MUST reject a classical-signed response, even
+if the signer also publishes a post-quantum key.
+
+When a KeyPackage response uses a post-quantum HTTP Message Signature,
+its signed `Content-Digest` MUST include `sha-512`.  The requester
+MUST verify that digest against the response body.  KeyPackage
+signatures and cipher suites MUST be checked separately from the
+response signature.
 
 In native client deployments, the user's device generates KeyPackages
 and publishes them to the home server, which exposes them at the same
@@ -579,6 +617,14 @@ rate-limit KeyPackage requests, so that an attacker cannot block a
 user's addition to groups by exhausting their KeyPackages.  KeyPackages
 carry a leaf node lifetime, and applications MUST define a maximum total
 lifetime they accept ([RFC9420] Section 7.2).
+
+Servers participating in a `pq-mls` group MUST publish user and
+server KeyPackages for the mandatory post-quantum suite in
+{{pq-cipher-suites}} and for the group's chosen suite.  An admin MUST
+request the chosen suite, select a fresh KeyPackage for it, and verify
+its signature, credential identity, and suite before adding the leaf.
+A last resort KeyPackage for a classical suite MUST NOT be substituted
+when PQ KeyPackages are exhausted.
 
 The `userId` fields defined in this document carry the user's full OCM
 Address, not the bare identifier that [OCM] calls `userID`; the full
@@ -767,9 +813,59 @@ value, as recommended by [RFC9420] Section 11.
 
 The creator selects the group's MLS cipher suite based on the
 capabilities advertised in the prospective members' KeyPackages
-([RFC9420] Section 11).  Implementations of this document MUST support
+([RFC9420] Section 11) and the requirements it sets in the OCM
+Community Component ({{admin-set}}).  These requirements are independent
+of the creating server's Discovery criteria.  Before creating a
+`pq-mls` group, the creator MUST verify its own and every initial
+Member Server's support as specified in {{pq-cipher-suites}}.
+Implementations of this document MUST support
 the mandatory-to-implement MLS cipher suite
 MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519 ([RFC9420] Section 17.1).
+
+## Post-Quantum MLS Cipher Suites {#pq-cipher-suites}
+
+The following MLS cipher suites from [ietf-mls-pq-ciphersuites] use
+Key Encapsulation Mechanisms (KEMs) defined in [ietf-hpke-pq]:
+
+[RFC Editor: The cipher suite identifiers below are provisional until
+registered in the MLS Cipher Suites registry.  Verify the assignments
+before publication.]
+
+- PQ confidentiality with a classical signature:
+  `MLS_128_MLKEM768X25519_AES256GCM_SHA384_Ed25519`.
+- Hybrid PQ confidentiality and PQ authentication:
+  `MLS_128_MLKEM768X25519_CHACHA20POLY1305_SHA384_MLDSA44`.
+- Pure PQ KEM and signature:
+  `MLS_192_MLKEM768_AES256GCM_SHA384_MLDSA65`.
+- Larger pure PQ KEM and signature:
+  `MLS_192_MLKEM1024_AES256GCM_SHA384_MLDSA87`.
+
+`pq-mls` is an OCM Community Component `requirements` identifier
+({{admin-set}}).  A group is PQ-required when its authenticated
+requirements contain `pq-mls`.  It requires a post-quantum KEM and
+signature in the group's MLS cipher suite and the Member Server
+capabilities specified below.  It is independent of Discovery's
+`must-use-pqc` criterion for OCM HTTP Message Signatures [OCM].
+
+Implementations supporting `pq-mls` MUST implement
+`MLS_128_MLKEM768X25519_CHACHA20POLY1305_SHA384_MLDSA44` and MUST
+support `ML-DSA-65` for signing and verifying OCM HTTP Message
+Signatures with `ml-dsa-65` [OCM].  The other suites listed above are
+OPTIONAL.  The suite with Ed25519 protects confidentiality against
+harvest-now-decrypt-later attacks but not authentication against an
+active quantum-capable attacker; it does not satisfy `pq-mls`.  Hybrid
+KEMs qualify.  An OCM Server joining such a group MUST publish an
+`ML-DSA-65` signing key in its JWKS ([OCM] Keys and Algorithms),
+support the group's MLS cipher suite, and provide a KeyPackage for
+that suite in a post-quantum-signed response
+({{keypackage-distribution}}).  An admin client MUST verify these
+capabilities before adding the server's first member; it MUST verify
+the selected suite and KeyPackages for every member it adds.
+The Group Owner Server and Member Servers processing the Add MUST
+verify that the new server publishes an `ML-DSA-65` signing key in
+its JWKS and that the KeyPackage uses the group's suite.
+Implementations retain the [RFC9420] mandatory-to-implement suite
+for use with communities that do not require PQC.
 
 ## Member Invitations (RECOMMENDED) {#member-invitations}
 
@@ -860,14 +956,29 @@ struct {
 } Admin;
 
 struct {
+  opaque identifier<V>;
+} GroupRequirement;
+
+struct {
   opaque group_ocm_address<V>;
   Admin admins<V>;
+  GroupRequirement requirements<V>;
 } OCMCommunity;
 ~~~
 
 All addresses are UTF-8 encoded OCM Addresses.  The `group_ocm_address`
 field carries the group's OCM Address and MUST NOT change for the
 lifetime of the group.
+
+The `requirements` vector contains unique UTF-8 identifiers for the
+group's algorithm requirements.  An empty vector imposes no additional
+algorithm requirements.  `pq-mls` is defined in {{pq-cipher-suites}};
+an implementation MUST reject a group with an unsupported requirement.
+The requirements are authenticated as part of the GroupContext and
+remain in force when the Group Owner Server changes.  An
+`AppDataUpdate` MUST NOT change them; changes use ReInit ({{reinit}}).
+The Group Owner Server and Member Servers MUST reject a Commit that
+changes `requirements` outside ReInit.
 
 The `admins` list is ordered by appointment: a newly appointed admin is
 appended at the end, a departing admin is deleted by the same Commit
@@ -896,7 +1007,7 @@ proposal's `update` field carries the complete new encoded
 `OCMCommunity` value.  A Commit MUST NOT contain more than one such
 proposal.  The proposal MUST be explicitly approved by an admin, MUST
 be committed by an admin client, and MUST NOT change
-`group_ocm_address`.
+`group_ocm_address` or `requirements`.
 
 The admin set and the group membership are coupled: an entry in `admins`
 is only meaningful while that admin's leaf is in the ratchet tree.  A
@@ -1413,9 +1524,16 @@ ReInit proposal is committed alone.  The `extensions` field of the
 ReInit proposal MUST include an `app_data_dictionary` extension whose
 `app_components` component requires the OCM Community Component
 and whose OCM Community Component data carries
-`group_ocm_address` unchanged; the admin set is normally carried over
-unchanged.  Its `required_capabilities` extension MUST continue to
-require `app_data_dictionary` and `app_data_update`.
+`group_ocm_address` and existing `requirements` unchanged; new
+requirements MAY be added after verifying every participating server
+can meet them.  The admin set is normally carried over unchanged.
+Its `required_capabilities` extension MUST continue to require
+`app_data_dictionary` and `app_data_update`.  Before committing the
+ReInit proposal, the admin client MUST verify that every member can
+provide a KeyPackage for the successor suite.  When adding `pq-mls`,
+it MUST also verify that every Member Server publishes an `ML-DSA-65`
+signing key in its JWKS and provides a KeyPackage for that suite in a
+post-quantum-signed response ({{keypackage-distribution}}).
 
 After the ReInit Commit is processed, the old group MUST NOT be used to
 send messages ([RFC9420] Section 12.4.2).  In particular, sending
@@ -1448,6 +1566,11 @@ success it rebinds the OCM Address from the old `group_id` to the new
 one; this is the only case in which that binding may change.  Because
 the local wrapped FK store is keyed by the group's OCM Address, stored
 entries carry over unchanged.
+The Member Server MUST verify that the new GroupContext carries the
+requirements from the ReInit proposal and preserves all previous
+requirements, and that the new suite meets them.  When adding
+`pq-mls`, it MUST verify that every participating server publishes
+an `ML-DSA-65` signing key in its JWKS before accepting the Welcome.
 
 After joining the new group, a sending server MUST re-wrap the FK of
 every resource it shares with the group under the new group's Group Key
@@ -1460,6 +1583,22 @@ the re-wrapped FKs arrive, Member Servers retain the old group's last
 Group Key under the same retention rule as for an epoch change.
 Members SHOULD retain the resumption PSK of the old group's final epoch
 until the reinitialisation has completed ([RFC9420] Section 8.6).
+
+When adding `pq-mls` to a classical group, the ReInit proposal MUST
+select a suite with both a post-quantum KEM and a post-quantum
+signature ({{pq-cipher-suites}}).  Each member MUST check the new
+suite and its own fresh KeyPackage before accepting the reinitialisation
+Welcome.  The old group's final epoch and the new group's initial
+epoch belong to different MLS groups and MUST NOT be treated as a
+continuous epoch sequence.  Shares requiring the new group policy
+MUST be refused or suspended until the ReInit is complete.
+
+Re-wrapping the existing FK does not protect it if the FK was
+distributed to a group without `pq-mls`.  A resource newly protected
+under `pq-mls` MUST follow the same resource-level FK requirements as
+any other PQ-required share ({{sharing-multiple-groups}}).
+Previously intercepted ciphertext and key distribution messages
+cannot be protected retroactively.
 
 # Encryption Model
 
@@ -1879,13 +2018,38 @@ FK rotation on member removal is specified in {{fk-rotation}}.
 
 
 
-## Sharing a Resource with Multiple Groups
+## Sharing a Resource with Multiple Groups {#sharing-multiple-groups}
 
 A sending server MAY share the same encrypted resource with more than
 one group.  The same FK, format and algorithm apply to all groups, even
 if the server produces different ciphertext for separate transfers.
-Each group receives its own wrapped FK, produced with that group's
-wrap AEAD, Group Key, and OCM Address:
+Before sharing, re-sharing, re-wrapping, or rotating the FK, the sending
+server MUST check the authenticated `requirements` and current cipher
+suite of every group with access to the resource ({{admin-set}}).  If
+any group requires `pq-mls`, the sending server MUST distribute the
+resource's FK only to groups that also require `pq-mls` and use a
+suite satisfying that requirement.  It MUST refuse or suspend an
+incompatible share before distributing the FK, including a share
+created after the PQ-required share.
+Suspended shares MUST NOT receive FK updates or access to the
+ciphertext.  An FK used for a PQ-required share MUST NOT later be
+distributed through an incompatible group, even if the PQ-required
+share has ended.  After all PQ-required shares end, the sending server
+MAY generate a new FK and re-encrypt before sharing the resource with
+an incompatible group.
+
+If the FK was previously distributed through an incompatible group,
+merely suspending that share or re-wrapping the FK does not protect
+it.  Before serving the resource under `pq-mls`, the sending
+server MUST generate a new 32-byte FK, re-encrypt the content in its
+existing format and algorithm, and distribute the new FK only to
+compatible groups.  It MUST withhold access to the affected content
+until the new ciphertext and wrapped keys are ready, and MUST NOT
+serve the new ciphertext under the old FK.  This does not protect
+previously distributed ciphertext or FKs retroactively.
+
+Each active group receives its own wrapped FK, produced with that
+group's wrap AEAD, Group Key, and OCM Address:
 
 ~~~
 wrapped_file_key_group1 = AEAD-Encrypt(group_key_1, nonce_1, FK,
@@ -1894,15 +2058,19 @@ wrapped_file_key_group2 = AEAD-Encrypt(group_key_2, nonce_2, FK,
                   FKWrapAAD(group_ocm_address_2, resource_id))
 ~~~
 
-A separate Share Creation is sent to each Member Server of each group.
+A separate Share Creation is sent to each Member Server of each active
+group.
 A separate `MLS_APPLICATION` carrying the respective wrapped FK is
 broadcast to each group's Member Servers.  Members of each group can
 only unwrap the FK using their own group's Group Key and cannot access
 the other group's wrapped FK or Group Key.
 
 The sending server MUST maintain a mapping from each resource to all
-groups it has been shared with.  This mapping is required to distribute
-a rotated FK to every group with access, as described below.
+groups it has been shared with, recording whether the current FK was
+distributed to a group without `pq-mls` or used for a PQ-required
+share.  This mapping is required to enforce the FK restrictions above
+and to distribute a rotated FK to every active group with access, as
+described below.
 
 ## FK Rotation (RECOMMENDED) {#fk-rotation}
 
@@ -2714,6 +2882,21 @@ another Admin Server or to the rejoin procedure ({{rejoin}}).
 
 ## Underlying Security Specifications
 
+Post-quantum confidentiality from an ML-KEM-containing suite protects
+new epochs against harvest-now-decrypt-later attacks, subject to the
+security of the selected hybrid KEM.  Post-quantum authentication also
+requires an ML-DSA signature suite and a trustworthy binding between
+each credential and its OCM Address.
+
+Fresh Updates and Commits continue to be necessary for forward
+secrecy and post-compromise security.  The size of KeyPackages and
+ratchet-trees, as well as signature verification cost rise
+substantially, so servers need bounded requests, rate limits and
+adequate reverse proxy header and message limits.
+
+TLS, PKI, Discovery and JWKS trust remain outside the OCM-level PQC
+requirement.
+
 This specification relies on the base Open Cloud Mesh protocol [OCM],
 the Messaging Layer Security protocol [RFC9420], the safe application
 interface and component model in [ietf-mls-extensions], HTTP Message
@@ -2916,6 +3099,16 @@ Work in Progress, Internet-Draft, draft-ietf-mls-virtual-clients-01.
 [ietf-mls-extensions] Robert, R.  "[The Messaging Layer Security (MLS)
 Extensions](https://datatracker.ietf.org/doc/html/draft-ietf-mls-extensions-11)",
 Work in Progress, Internet-Draft, draft-ietf-mls-extensions-11.
+
+[ietf-mls-pq-ciphersuites] Mahy, R. and Barnes, R. "[ML-KEM and Hybrid
+Cipher Suites for Messaging Layer Security (MLS)](
+https://datatracker.ietf.org/doc/draft-ietf-mls-pq-ciphersuites/)",
+Work in Progress, Internet-Draft, draft-ietf-mls-pq-ciphersuites-09.
+
+[ietf-hpke-pq] Barnes, R. and Connolly, D. "[Post-Quantum and
+Post-Quantum/Traditional Hybrid Algorithms for HPKE](
+https://datatracker.ietf.org/doc/draft-ietf-hpke-pq/)",
+Work in Progress, Internet-Draft, draft-ietf-hpke-pq-05.
 
 [RFC2119] Bradner, S.  "[Key words for use in RFCs to Indicate
 Requirement Levels](https://datatracker.ietf.org/doc/html/rfc2119)",
