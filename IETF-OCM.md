@@ -3923,17 +3923,18 @@ Over the years many more people have been involved in the development
 of OCM.  We would like to thank all of them for their contributions,
 including Jean-Thomas Acquaviva, Samuel Alfageme Sainz,
 Karsten Asshauer, Miroslav Bauer, Felix Böhm, Maciej Brzeźniak,
-Diogo Castro, Gavin Charles Kennedy, Jarosław Czub, Milan Danecek,
-Michael D'Silva, Lukasz Dutka, Pedro Ferreira, Renato Furter,
-Klaas Freitag, Raman Ganguly, Eva Gergely, Hilary Goodson, Daniel Halbe,
-Dave Heyns, Jan Holesovsky, Jan Hornicek, Carina Kemp, Fergus Kerins,
-Andreas Klotz, Matthias Knoll, Christian Kracher, Mario Lassnig,
-Claudius Laumanns, Anthony Leroy, Patrick Maier, Vladislav Makarenko,
-Anna Manou, Rita Meneses, Zheng Meyer-Zhao, Crystal Michelle Chua,
-Yoann Moulin, Daniel Müller, Frederik Müller, Rasmus Munk,
-Michał Orzechowski, Jacek Pawel Kitowski, Enrique Pérez Arnaud, Iosif
-Peterfi, Alessandro Petraro, Rene Ranger, Angelo Romasanta, David
-Rousse, Carla Sauvanaud, Klaus Scheibenberger, Marcin Sieprawski,
+Sebastian Bukowiec, Diogo Castro, Gavin Charles Kennedy, Jarosław Czub,
+Milan Danecek, Michael D'Silva, Lukasz Dutka, Pedro Ferreira,
+Renato Furter, Klaas Freitag, Raman Ganguly, Eva Gergely,
+Hilary Goodson, Daniel Halbe, Dave Heyns, Jan Holesovsky, Jan Hornicek,
+Oliver Keeble, Carina Kemp, Fergus Kerins, Andreas Klotz,
+Matthias Knoll, Christian Kracher, Mario Lassnig, Claudius Laumanns,
+Anthony Leroy, Patrick Maier, Vladislav Makarenko, Anna Manou,
+Rita Meneses, Zheng Meyer-Zhao, Crystal Michelle Chua, Yoann Moulin,
+Daniel Müller, Frederik Müller, Rasmus Munk, Michał Orzechowski,
+Jacek Pawel Kitowski, Enrique Pérez Arnaud, Iosif Peterfi,
+Alessandro Petraro, Rene Ranger, Angelo Romasanta, David Rousse,
+Carla Sauvanaud, Klaus Scheibenberger, Marcin Sieprawski,
 Tilo Steiger, C.D. Tiwari, Alejandro Unger and Tom Wezepoel.
 
 Work on this document has been partially funded over the years by
